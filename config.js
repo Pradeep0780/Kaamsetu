@@ -1,0 +1,14 @@
+/*
+  KAAMSETU configuration
+  ----------------------
+  SUPABASE_URL / SUPABASE_ANON_KEY connect the app to the KAAMSETU Supabase project.
+  The anon key is public by design; row-level security protects each shop's data.
+  Never put the service_role key in this file.
+
+  Leave both empty to run fully offline in the browser (demo mode).
+*/
+window.KAAMSETU_CONFIG = {
+  APP_NAME: "KAAMSETU",
+  SUPABASE_URL: "https://tjuqkztnlyvydbhfikxe.supabase.co",
+  SUPABASE_ANON_KEY: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InRqdXFrenRubHl2eWRiaGZpa3hlIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTgzNjE5NzUsImV4cCI6MjExMzkzNzk3NX0.hKlW2im1ySxJ4-n3XkVxZWwb7vSEjXDinY_NhG2wIi4"
+};

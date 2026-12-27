@@ -1,0 +1,536 @@
+/* KAAMSETU shopkeeper dashboard: Profit · Loss · Investment · Lend */
+(async function () {
+  const { Auth, Store, Remote, $, $$, esc, money, uid, today, toast, hasSupabase } = KS;
+
+  const user = await Auth.current();
+  if (!user) { location.replace('index.html'); return; }
+
+  // Cloud (Supabase) for real accounts; browser storage for guest / demo
+  const cloud = hasSupabase() && user.provider !== 'guest';
+  let D = Store.empty();
+  if (cloud) {
+    try { D = await Remote.load(); }
+    catch (err) { toast('Could not load your data: ' + (err.message || 'check connection')); }
+  } else {
+    D = Store.load(user.id);
+  }
+  const clone = x => JSON.parse(JSON.stringify(x));
+  let snapshot = clone(D);
+  let queue = Promise.resolve();
+  let period = today().slice(0, 7);                       // 'YYYY-MM' (selected month)
+
+  // Called after every change. Cloud writes run in order, in the background.
+  const save = () => {
+    if (!cloud) { Store.save(user.id, D); return; }
+    const prev = snapshot, next = clone(D);
+    snapshot = next;
+    queue = queue
+      .then(() => Remote.push(prev, next))
+      .catch(err => toast('Sync failed: ' + (err.message || 'check connection')));
+  };
+  const view = $('#view');
+  const T = today();
+
+  const TITLES = { overview: 'Overview', profit: 'Profit', loss: 'Loss', investment: 'Investment', lend: 'Lend', settings: 'Settings' };
+  const COLORS = { profit: '#17803d', loss: '#b93a24', investment: '#2f5d9e', lend: '#e8891a' };
+  const LABELS = { profit: 'Profit', loss: 'Loss', investment: 'Investment', lend: 'Lend' };
+
+  /* ---------- helpers ---------- */
+  const sum = (arr, k) => arr.reduce((s, x) => s + (Number(x[k]) || 0), 0);
+  const loanOut = l => l.amount - sum(l.repayments, 'amount');
+  const inM = (x, k) => (x.date || '').slice(0, 7) === k;
+  const shiftMonth = (key, n) => { const [y, m] = key.split('-').map(Number); const d = new Date(y, m - 1 + n, 1); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; };
+  const monthName = k => new Date(k + '-01').toLocaleDateString('en-IN', { month: 'long', year: 'numeric' });
+  const shortMonth = k => new Date(k + '-01').toLocaleDateString('en-IN', { month: 'short' });
+  const lastSix = () => [5, 4, 3, 2, 1, 0].map(i => shiftMonth(period, -i));
+
+  function stats(k) {
+    const sales = D.sales.filter(x => inM(x, k));
+    const exp = D.expenses.filter(x => inM(x, k));
+    const inv = D.investments.filter(x => inM(x, k));
+    const lendNew = D.loans.filter(l => l.kind === 'lend' && inM(l, k));
+    const collected = sum(D.loans.filter(l => l.kind === 'lend').flatMap(l => l.repayments.filter(r => inM(r, k))), 'amount');
+    const revenue = sum(sales, 'amount');
+    const profit = revenue - sum(sales, 'cost');
+    const loss = sum(exp, 'amount');
+    return { sales, exp, inv, lendNew, revenue, profit, loss, net: profit - loss, invest: sum(inv, 'amount'), lend: sum(lendNew, 'amount'), collected };
+  }
+
+  function change(cur, prev, prevKey, mode) {
+    if (cur === prev) return { txt: `Same as ${shortMonth(prevKey)}`, cls: 'b-gray' };
+    if (prev === 0) return { txt: `New vs ${shortMonth(prevKey)}`, cls: mode === 'neutral' ? 'b-info' : (mode === 'up' ? 'b-good' : 'b-bad') };
+    const pct = Math.abs((cur - prev) / Math.abs(prev) * 100).toFixed(0);
+    const up = cur > prev;
+    const cls = mode === 'neutral' ? 'b-info' : ((up && mode === 'up') || (!up && mode === 'down') ? 'b-good' : 'b-bad');
+    return { txt: `${up ? '▲' : '▼'} ${pct}% vs ${shortMonth(prevKey)}`, cls };
+  }
+
+  function groupBy(arr, key) {
+    const m = {};
+    arr.forEach(x => { const k = x[key] || 'General'; m[k] = (m[k] || 0) + (Number(x.amount) || 0); });
+    return Object.entries(m).map(([name, total]) => ({ name, total })).sort((a, b) => b.total - a.total);
+  }
+
+  const monthPicker = () => `<div class="head-actions"><input type="month" id="period" value="${period}" aria-label="Choose month"></div>`;
+  const pageHead = (title, sub, extra = '') => `
+    <div class="page-head"><div><h2>${title}</h2><p class="muted" style="margin:4px 0 0">${sub}</p></div>${extra || monthPicker()}</div>`;
+
+  const kpi = (label, value, sub, tone = '', cls = 'k-blue') => `
+    <div class="card kpi ${cls}"><div class="small muted">${label}</div><div class="kpi-val ${tone}">${value}</div><div class="small muted">${sub}</div></div>`;
+
+  /* ---------- charts (SVG, no libraries) ---------- */
+  function miniBars(vals, labels, color, hi) {
+    const W = 300, H = 110, max = Math.max(1, ...vals.map(v => Math.abs(v)));
+    const slot = W / vals.length, bw = slot * 0.5;
+    let s = `<svg class="spark" viewBox="0 0 ${W} ${H}" role="img" aria-label="Last ${vals.length} months">`;
+    s += `<line x1="0" x2="${W}" y1="${H - 20}" y2="${H - 20}" stroke="#e8e1d3"/>`;
+    vals.forEach((v, i) => {
+      const x = slot * i + slot / 2, h = Math.max(v ? 4 : 2, (H - 36) * Math.abs(v) / max);
+      s += `<rect x="${x - bw / 2}" y="${H - 20 - h}" width="${bw}" height="${h}" rx="5" fill="${color}" opacity="${i === hi ? 1 : 0.3}"/>`;
+      s += `<text x="${x}" y="${H - 5}" text-anchor="middle" font-size="11" font-weight="${i === hi ? 800 : 600}" fill="${i === hi ? '#1d2421' : '#7b847f'}">${labels[i]}</text>`;
+    });
+    return s + '</svg>';
+  }
+
+  function groupedBars(keys, S) {
+    const series = [['profit', S.map(s => s.profit)], ['loss', S.map(s => s.loss)], ['investment', S.map(s => s.invest)], ['lend', S.map(s => s.lend)]];
+    const W = 680, H = 300, P = 40, top = 14, base = H - 36;
+    const max = Math.max(1, ...series.flatMap(s => s[1]));
+    const slot = (W - P * 2) / keys.length, bw = slot * 0.16, gap = 3;
+    let s = `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Month comparison">`;
+    for (let i = 0; i <= 4; i++) {
+      const y = top + (base - top) * i / 4;
+      s += `<line x1="${P - 6}" x2="${W - 8}" y1="${y}" y2="${y}" stroke="#efe9dc"/>`;
+    }
+    keys.forEach((k, gi) => {
+      const cx = P + slot * gi + slot / 2;
+      const start = cx - (series.length * (bw + gap)) / 2;
+      series.forEach(([name, vals], si) => {
+        const v = vals[gi], h = Math.max(v ? 3 : 0, (base - top) * Math.abs(v) / max);
+        s += `<rect x="${start + si * (bw + gap)}" y="${base - h}" width="${bw}" height="${h}" rx="4" fill="${COLORS[name]}"><title>${LABELS[name]} · ${shortMonth(k)}: ${money(v)}</title></rect>`;
+      });
+      s += `<text x="${cx}" y="${H - 12}" text-anchor="middle" font-size="12" font-weight="${gi === keys.length - 1 ? 800 : 600}" fill="${gi === keys.length - 1 ? '#1d2421' : '#7b847f'}">${shortMonth(k)}</text>`;
+    });
+    return s + '</svg>';
+  }
+
+  const legend = () => `<div class="legend">${Object.keys(COLORS).map(k => `<span><i style="background:${COLORS[k]}"></i>${LABELS[k]}</span>`).join('')}</div>`;
+
+  /* ---------- OVERVIEW ---------- */
+  function renderOverview() {
+    const keys = lastSix(), S = keys.map(stats), c = S[5], p = S[4], pk = keys[4];
+    const labels = keys.map(shortMonth);
+    const card = (key, label, value, sub, cur, prev, mode, series, href) => {
+      const ch = change(cur, prev, pk, mode);
+      return `<a class="card metric" href="#${href}" style="--c:${COLORS[key]}">
+        <div class="m-top"><span class="m-label">${label}</span><span class="badge ${ch.cls}">${ch.txt}</span></div>
+        <div class="m-val">${value}</div>
+        <div class="small muted">${sub}</div>
+        ${miniBars(series, labels, COLORS[key], 5)}
+      </a>`;
+    };
+    const cmpRows = S.map((s, i) => `<tr${i === 5 ? ' class="cur"' : ''}>
+        <td><b>${monthName(keys[i])}</b></td>
+        <td class="num good">${money(s.profit)}</td>
+        <td class="num bad">${money(s.loss)}</td>
+        <td class="num" style="color:#2f5d9e">${money(s.invest)}</td>
+        <td class="num" style="color:#a85d0a">${money(s.lend)}</td>
+        <td class="num ${s.net >= 0 ? 'good' : 'bad'}">${s.net < 0 ? '−' : ''}${money(Math.abs(s.net))}</td></tr>`).join('');
+
+    return `
+      ${pageHead('This month at a glance', `Compared with ${monthName(pk)}`)}
+      <div class="metrics">
+        ${card('profit', 'Profit', money(c.profit), `Sales ${money(c.revenue)} minus cost price`, c.profit, p.profit, 'up', S.map(s => s.profit), 'profit')}
+        ${card('loss', 'Loss', money(c.loss), `Expenses this month · net ${c.net < 0 ? '−' : ''}${money(Math.abs(c.net))}`, c.loss, p.loss, 'down', S.map(s => s.loss), 'loss')}
+        ${card('investment', 'Investment', money(c.invest), `${c.inv.length} asset${c.inv.length === 1 ? '' : 's'} bought`, c.invest, p.invest, 'neutral', S.map(s => s.invest), 'investment')}
+        ${card('lend', 'Lend', money(c.lend), `Credit given · ${money(c.collected)} collected`, c.lend, p.lend, 'neutral', S.map(s => s.lend), 'lend')}
+      </div>
+
+      <div class="card" style="margin-top:18px">
+        <div class="card-head"><h3>Compare · last 6 months</h3>${legend()}</div>
+        ${groupedBars(keys, S)}
+      </div>
+
+      <div class="card" style="margin-top:18px">
+        <div class="card-head"><h3>Month-by-month comparison</h3><span class="small muted">Current month highlighted</span></div>
+        <div class="table-wrap"><table>
+          <thead><tr><th>Month</th><th class="num">Profit</th><th class="num">Loss</th><th class="num">Investment</th><th class="num">Lend</th><th class="num">Net</th></tr></thead>
+          <tbody>${cmpRows.replace('<tr>', '<tr style="background:#fdf6e6">').replace(/<tr>/g, '<tr>')}</tbody>
+        </table></div>
+      </div>`;
+  }
+
+  /* ---------- PROFIT ---------- */
+  function renderProfit() {
+    const keys = lastSix(), S = keys.map(stats), c = S[5], p = S[4];
+    const ch = change(c.profit, p.profit, keys[4], 'up');
+    const margin = c.revenue ? (c.profit / c.revenue * 100).toFixed(1) + '%' : '—';
+    const list = c.sales.slice().sort((a, b) => (b.date > a.date ? 1 : -1));
+    return `
+      ${pageHead('Profit', 'Sales minus cost price, month by month')}
+      <div class="kpis kpis-3">
+        ${kpi('Profit this month', money(c.profit), `${c.sales.length} sales`, c.profit < 0 ? 'bad' : 'good', 'k-green')}
+        ${kpi('Revenue', money(c.revenue), 'Total sales value', '', 'k-blue')}
+        ${kpi('Profit margin', margin, `Compared: <span class="badge ${ch.cls}">${ch.txt}</span>`, '', 'k-amber')}
+      </div>
+      <div class="grid-side">
+        <div class="card">
+          <h3>Add sale</h3>
+          <form data-form="sale">
+            <div class="field"><label for="s-title">Item / description</label><input id="s-title" name="title" required placeholder="e.g. Atta 10kg"></div>
+            <div class="grid2">
+              <div class="field"><label for="s-amt">Sale amount (₹)</label><input id="s-amt" name="amount" type="number" min="1" step="1" required></div>
+              <div class="field"><label for="s-cost">Cost price (₹)</label><input id="s-cost" name="cost" type="number" min="0" step="1" placeholder="0 if unknown"></div>
+            </div>
+            <div class="grid2">
+              <div class="field"><label for="s-date">Date</label><input id="s-date" name="date" type="date" value="${T}"></div>
+              <div class="field"><label for="s-cat">Category</label><input id="s-cat" name="category" placeholder="Groceries, Dairy…"></div>
+            </div>
+            <button class="btn full" type="submit">Save sale</button>
+          </form>
+        </div>
+        <div class="stack">
+          <div class="card">
+            <div class="card-head"><h3>Profit · last 6 months</h3></div>
+            ${miniBars(S.map(s => s.profit), keys.map(shortMonth), COLORS.profit, 5)}
+          </div>
+          <div class="card">
+            <div class="card-head"><h3>Sales in ${monthName(period)}</h3><span class="small muted">${list.length} records</span></div>
+            ${list.length ? `<div class="table-wrap"><table>
+              <thead><tr><th>Date</th><th>Item</th><th class="num">Sale</th><th class="num">Cost</th><th class="num">Profit</th><th></th></tr></thead>
+              <tbody>${list.map(x => `<tr><td>${x.date}</td><td><b>${esc(x.title)}</b><div class="small muted">${esc(x.category)}</div></td>
+                <td class="num">${money(x.amount)}</td><td class="num">${money(x.cost)}</td>
+                <td class="num ${x.amount - x.cost >= 0 ? 'good' : 'bad'}">${money(x.amount - x.cost)}</td>
+                <td class="num"><button class="btn ghost sm" data-act="del-tx" data-id="${x.id}">Delete</button></td></tr>`).join('')}
+              </tbody></table></div>` : '<div class="empty">No sales this month. Add one on the left.</div>'}
+          </div>
+        </div>
+      </div>`;
+  }
+
+  /* ---------- LOSS (expenses) ---------- */
+  function renderLoss() {
+    const keys = lastSix(), S = keys.map(stats), c = S[5], p = S[4];
+    const ch = change(c.loss, p.loss, keys[4], 'down');
+    const cats = groupBy(c.exp, 'category');
+    const list = c.exp.slice().sort((a, b) => (b.date > a.date ? 1 : -1));
+    return `
+      ${pageHead('Loss', 'Expenses and costs that reduce your profit')}
+      <div class="kpis kpis-3">
+        ${kpi('Loss this month', money(c.loss), `Compared: <span class="badge ${ch.cls}">${ch.txt}</span>`, 'bad', 'k-red')}
+        ${kpi('Net after expenses', (c.net < 0 ? '−' : '') + money(Math.abs(c.net)), c.net < 0 ? 'Net loss this month' : 'Net profit this month', c.net < 0 ? 'bad' : 'good', 'k-green')}
+        ${kpi('Biggest cost', cats[0] ? esc(cats[0].name) : '—', cats[0] ? money(cats[0].total) : 'No expenses yet', '', 'k-amber')}
+      </div>
+      <div class="grid-side">
+        <div class="card">
+          <h3>Add expense</h3>
+          <form data-form="expense">
+            <div class="field"><label for="e-title">Expense</label><input id="e-title" name="title" required placeholder="e.g. Electricity bill"></div>
+            <div class="field"><label for="e-amt">Amount (₹)</label><input id="e-amt" name="amount" type="number" min="1" step="1" required></div>
+            <div class="grid2">
+              <div class="field"><label for="e-date">Date</label><input id="e-date" name="date" type="date" value="${T}"></div>
+              <div class="field"><label for="e-cat">Category</label>
+                <select id="e-cat" name="category">
+                  <option>Rent</option><option>Salary</option><option>Utilities</option><option>Transport</option><option>Packaging</option><option>Repairs</option><option>Other</option>
+                </select></div>
+            </div>
+            <button class="btn full" type="submit">Save expense</button>
+          </form>
+        </div>
+        <div class="stack">
+          <div class="card">
+            <div class="card-head"><h3>Loss · last 6 months</h3></div>
+            ${miniBars(S.map(s => s.loss), keys.map(shortMonth), COLORS.loss, 5)}
+          </div>
+          <div class="card">
+            <div class="card-head"><h3>Where the money went · ${monthName(period)}</h3></div>
+            ${cats.length ? cats.map(g => `<div class="bar-row"><span>${esc(g.name)}</span><b>${money(g.total)}</b></div>
+              <div class="bar"><span style="width:${Math.round(g.total / Math.max(1, c.loss) * 100)}%"></span></div>`).join('') : '<div class="empty">No expenses this month.</div>'}
+          </div>
+          <div class="card">
+            <div class="card-head"><h3>Expense entries</h3><span class="small muted">${list.length} records</span></div>
+            ${list.length ? `<div class="table-wrap"><table>
+              <thead><tr><th>Date</th><th>Expense</th><th class="num">Amount</th><th></th></tr></thead>
+              <tbody>${list.map(x => `<tr><td>${x.date}</td><td><b>${esc(x.title)}</b><div class="small muted">${esc(x.category)}</div></td>
+                <td class="num bad">${money(x.amount)}</td>
+                <td class="num"><button class="btn ghost sm" data-act="del-tx" data-id="${x.id}">Delete</button></td></tr>`).join('')}
+              </tbody></table></div>` : '<div class="empty">No expenses this month.</div>'}
+          </div>
+        </div>
+      </div>`;
+  }
+
+  /* ---------- INVESTMENT ---------- */
+  function renderInvestment() {
+    const keys = lastSix(), S = keys.map(stats), c = S[5], p = S[4];
+    const ch = change(c.invest, p.invest, keys[4], 'neutral');
+    const total = sum(D.investments, 'amount');
+    const list = c.inv.slice().sort((a, b) => (b.date > a.date ? 1 : -1));
+    return `
+      ${pageHead('Investment', 'Money your shop puts into equipment and assets')}
+      <div class="kpis kpis-3">
+        ${kpi('Invested this month', money(c.invest), `Compared: <span class="badge ${ch.cls}">${ch.txt}</span>`, '', 'k-teal')}
+        ${kpi('Total invested', money(total), `${D.investments.length} assets in total`, '', 'k-blue')}
+        ${kpi('Largest asset type', (() => { const g = groupBy(D.investments, 'category')[0]; return g ? esc(g.name) : '—'; })(), 'All time', '', 'k-amber')}
+      </div>
+      <div class="grid-side">
+        <div class="card">
+          <h3>Add investment</h3>
+          <form data-form="inv">
+            <div class="field"><label for="inv-title">Asset / description</label><input id="inv-title" name="title" required placeholder="e.g. Visi cooler"></div>
+            <div class="grid2">
+              <div class="field"><label for="inv-amt">Amount (₹)</label><input id="inv-amt" name="amount" type="number" min="1" step="1" required></div>
+              <div class="field"><label for="inv-date">Date</label><input id="inv-date" name="date" type="date" value="${T}"></div>
+            </div>
+            <div class="field"><label for="inv-cat">Type</label>
+              <select id="inv-cat" name="category">
+                <option>Equipment</option><option>Furniture</option><option>Vehicle</option><option>Stock / inventory</option><option>Renovation</option><option>Other</option>
+              </select></div>
+            <button class="btn full" type="submit">Save investment</button>
+          </form>
+        </div>
+        <div class="stack">
+          <div class="card">
+            <div class="card-head"><h3>Investment · last 6 months</h3></div>
+            ${miniBars(S.map(s => s.invest), keys.map(shortMonth), COLORS.investment, 5)}
+          </div>
+          <div class="card">
+            <div class="card-head"><h3>Assets bought in ${monthName(period)}</h3><span class="small muted">${list.length} records</span></div>
+            ${list.length ? `<div class="table-wrap"><table>
+              <thead><tr><th>Date</th><th>Asset</th><th>Type</th><th class="num">Amount</th><th></th></tr></thead>
+              <tbody>${list.map(x => `<tr><td>${x.date}</td><td><b>${esc(x.title)}</b></td><td><span class="badge b-info">${esc(x.category)}</span></td>
+                <td class="num">${money(x.amount)}</td><td class="num"><button class="btn ghost sm" data-act="del-tx" data-id="${x.id}">Delete</button></td></tr>`).join('')}
+              </tbody></table></div>` : '<div class="empty">No investments this month.</div>'}
+          </div>
+        </div>
+      </div>`;
+  }
+
+  /* ---------- LEND ---------- */
+  function renderLend() {
+    const keys = lastSix(), S = keys.map(stats), c = S[5], p = S[4];
+    const ch = change(c.lend, p.lend, keys[4], 'neutral');
+    const lend = D.loans.filter(l => l.kind === 'lend'), borrow = D.loans.filter(l => l.kind === 'borrow');
+    const outCustomers = lend.reduce((s, l) => s + Math.max(0, loanOut(l)), 0);
+    const outSuppliers = borrow.reduce((s, l) => s + Math.max(0, loanOut(l)), 0);
+    const overdue = lend.filter(l => loanOut(l) > 0 && l.due && l.due < T).length;
+    const status = l => {
+      const o = loanOut(l);
+      if (o <= 0) return '<span class="badge b-good">Settled</span>';
+      if (l.due && l.due < T) return '<span class="badge b-bad">Overdue</span>';
+      return '<span class="badge b-warn">Pending</span>';
+    };
+    const table = (list, role) => list.length ? `<div class="table-wrap"><table>
+      <thead><tr><th>${role === 'lend' ? 'Customer' : 'Supplier'}</th><th>Date</th><th>Due</th><th class="num">Amount</th><th class="num">Outstanding</th><th>Status</th><th>Record repayment</th><th></th></tr></thead>
+      <tbody>${list.map(l => `<tr>
+        <td><b>${esc(l.party)}</b>${l.note ? `<div class="small muted">${esc(l.note)}</div>` : ''}</td>
+        <td>${l.date}</td><td>${l.due || '—'}</td>
+        <td class="num">${money(l.amount)}</td>
+        <td class="num"><b>${money(Math.max(0, loanOut(l)))}</b></td>
+        <td>${status(l)}</td>
+        <td>${loanOut(l) > 0 ? `<form class="inline-form" data-form="repay" data-id="${l.id}">
+            <input name="amount" type="number" min="1" step="1" placeholder="₹ amount" required aria-label="Repayment amount">
+            <button class="btn sm" type="submit">Record</button></form>` : '<span class="small muted">—</span>'}</td>
+        <td><button class="btn ghost sm" data-act="del-loan" data-id="${l.id}">Delete</button></td></tr>`).join('')}
+      </tbody></table></div>` : '<div class="empty">No records yet.</div>';
+
+    return `
+      ${pageHead('Lend', 'Credit you give customers, and credit your suppliers give you')}
+      <div class="kpis kpis-4">
+        ${kpi('Lent this month', money(c.lend), `Compared: <span class="badge ${ch.cls}">${ch.txt}</span>`, '', 'k-amber')}
+        ${kpi('Customers owe', money(outCustomers), `${money(c.collected)} collected this month`, '', 'k-blue')}
+        ${kpi('Supplier credit', money(outSuppliers), 'Yet to be paid', outSuppliers ? 'bad' : '', 'k-red')}
+        ${kpi('Overdue', overdue, 'Customer payments past due', overdue ? 'bad' : 'good', 'k-green')}
+      </div>
+      <div class="grid-side">
+        <div class="card">
+          <h3>Add credit record</h3>
+          <form data-form="loan">
+            <div class="field"><label for="ln-kind">Type</label>
+              <select id="ln-kind" name="kind">
+                <option value="lend">Customer owes me</option>
+                <option value="borrow">I owe supplier</option>
+              </select></div>
+            <div class="field"><label for="ln-party">Customer or supplier name</label><input id="ln-party" name="party" required placeholder="Name or firm"></div>
+            <div class="grid2">
+              <div class="field"><label for="ln-amt">Amount (₹)</label><input id="ln-amt" name="amount" type="number" min="1" step="1" required></div>
+              <div class="field"><label for="ln-date">Date</label><input id="ln-date" name="date" type="date" value="${T}"></div>
+            </div>
+            <div class="field"><label for="ln-due">Due date</label><input id="ln-due" name="due" type="date"></div>
+            <div class="field"><label for="ln-note">Note</label><input id="ln-note" name="note" placeholder="Optional"></div>
+            <button class="btn full" type="submit">Save credit record</button>
+          </form>
+        </div>
+        <div class="stack">
+          <div class="card">
+            <div class="card-head"><h3>Lent to customers · last 6 months</h3></div>
+            ${miniBars(S.map(s => s.lend), keys.map(shortMonth), COLORS.lend, 5)}
+          </div>
+          <div class="card"><div class="card-head"><h3>Customer credit</h3></div><div class="table-wrap">${table(lend, 'lend')}</div></div>
+          <div class="card"><div class="card-head"><h3>Supplier credit &amp; loans</h3></div><div class="table-wrap">${table(borrow, 'borrow')}</div></div>
+        </div>
+      </div>`;
+  }
+
+  /* ---------- SETTINGS ---------- */
+  function renderSettings() {
+    const isDemo = !KS.hasSupabase();
+    return `
+      ${pageHead('Settings', 'Manage your shop profile and data', '')}
+      <div class="grid-2">
+        <div class="card">
+          <h3>Shop profile</h3>
+          <form data-form="profile">
+            <div class="field"><label for="pf-shop">Shop name</label><input id="pf-shop" name="shop" required value="${esc(user.shop)}"></div>
+            <div class="field"><label for="pf-name">Owner name</label><input id="pf-name" name="name" required value="${esc(user.name)}"></div>
+            <div class="field"><label for="pf-gst">GST number <span class="muted" style="font-weight:600">(optional)</span></label><input id="pf-gst" name="gst" maxlength="15" value="${esc(user.gst || '')}" placeholder="Leave blank if not registered" style="text-transform:uppercase"></div>
+            <div class="field"><label>Sign-in email</label><input value="${esc(user.email || '')}" disabled></div>
+            <div class="field"><label>Sign-in method</label><input value="${user.provider === 'google' ? 'Google' : user.provider === 'guest' ? 'Guest (test account)' : 'Email & password'}" disabled></div>
+            <button class="btn" type="submit">Save profile</button>
+          </form>
+          <p class="small muted" style="margin-top:14px">${isDemo ? 'Demo mode: data is stored in this browser only.' : 'Connected to Supabase Auth.'}</p>
+        </div>
+        <div class="stack">
+          <div class="card">
+            <h3>Data</h3>
+            <div class="toggle-row"><div><b>Load sample data</b><div class="small muted">Adds 6 months of demo sales, expenses, investments and credit.</div></div><button class="btn ghost sm" data-act="sample">Load</button></div>
+            <div class="toggle-row"><div><b>Export backup</b><div class="small muted">Download all your records as a JSON file.</div></div><button class="btn ghost sm" data-act="export">Export</button></div>
+          </div>
+          <div class="card danger-zone">
+            <h3>Danger zone</h3>
+            <div class="toggle-row" style="border:none"><div><b>Erase all records</b><div class="small muted">Deletes every sale, expense, investment and credit record.</div></div><button class="btn danger sm" data-act="reset">Erase data</button></div>
+          </div>
+        </div>
+      </div>`;
+  }
+
+  const PAGES = { overview: renderOverview, profit: renderProfit, loss: renderLoss, investment: renderInvestment, lend: renderLend, settings: renderSettings };
+
+  /* ---------- shell ---------- */
+  function paintShell() {
+    const sync = $('#syncState');
+    if (sync) {
+      sync.textContent = cloud ? 'Cloud sync on' : 'Stored in this browser';
+      sync.className = 'sync-pill ' + (cloud ? 'on' : 'off');
+    }
+    if (user.provider === 'guest' && !$('#guestBanner')) {
+      const b = document.createElement('div');
+      b.id = 'guestBanner';
+      b.className = 'guest-banner';
+      b.innerHTML = '<span><b>Test mode.</b> You are using a guest account with sample shop data. Use Settings → Erase all records to start clean.</span><a href="index.html" class="btn ghost sm">Create real account</a>';
+      $('.main').insertBefore(b, $('.main').firstChild);
+    }
+    $('#uname').textContent = user.name;
+    $('#ushop').textContent = user.shop;
+    $('#uavatar').textContent = (user.name || 'S').trim()[0].toUpperCase();
+    $('#today-label').textContent = new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+  }
+
+  function route() {
+    const p = (location.hash || '#overview').slice(1);
+    const page = PAGES[p] ? p : 'overview';
+    $$('.side-link[data-page]').forEach(a => a.classList.toggle('active', a.dataset.page === page));
+    $('#page-title').textContent = TITLES[page];
+    document.title = TITLES[page] + ' · KAAMSETU';
+    view.innerHTML = PAGES[page]();
+    window.scrollTo({ top: 0 });
+  }
+
+  /* ---------- events ---------- */
+  document.addEventListener('change', e => {
+    if (e.target.id === 'period' && /^\d{4}-\d{2}$/.test(e.target.value)) { period = e.target.value; route(); }
+  });
+
+  document.addEventListener('click', async e => {
+    const el = e.target.closest('[data-act]');
+    if (!el) return;
+    const act = el.dataset.act;
+    if (act === 'del-tx') {
+      if (!confirm('Delete this entry?')) return;
+      const id = el.dataset.id;
+      D.sales = D.sales.filter(x => x.id !== id);
+      D.expenses = D.expenses.filter(x => x.id !== id);
+      D.investments = D.investments.filter(x => x.id !== id);
+      save(); toast('Entry deleted'); route();
+    }
+    else if (act === 'del-loan') {
+      if (!confirm('Delete this credit record?')) return;
+      D.loans = D.loans.filter(x => x.id !== el.dataset.id);
+      save(); toast('Credit record deleted'); route();
+    }
+    else if (act === 'sample') {
+      if (!confirm('Add sample data to your books?')) return;
+      const s = Store.sample();
+      D = { sales: [...D.sales, ...s.sales], expenses: [...D.expenses, ...s.expenses], investments: [...D.investments, ...s.investments], loans: [...D.loans, ...s.loans] };
+      save(); toast('Sample data loaded'); route();
+    }
+    else if (act === 'export') {
+      const blob = new Blob([JSON.stringify(D, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob); a.download = 'kaamsetu-backup-' + today() + '.json'; a.click();
+    }
+    else if (act === 'reset') {
+      if (!confirm('Erase ALL records? This cannot be undone.')) return;
+      D = Store.empty(); save(); toast('All records erased'); route();
+    }
+    else if (act === 'logout') {
+      await Auth.signOut();
+      location.replace('index.html');
+    }
+  });
+
+  document.addEventListener('submit', async e => {
+    const form = e.target.closest('form[data-form]');
+    if (!form) return;
+    e.preventDefault();
+    const f = Object.fromEntries(new FormData(form));
+    const kind = form.dataset.form;
+
+    if (kind === 'sale') {
+      const amount = Number(f.amount), cost = Number(f.cost || 0);
+      if (!f.title.trim() || !(amount > 0)) return toast('Enter an item and a valid sale amount.');
+      if (cost > amount && !confirm('Cost price is higher than the sale amount, so this sale is at a loss. Save anyway?')) return;
+      D.sales.push({ id: uid(), date: f.date || today(), title: f.title.trim(), category: (f.category || '').trim() || 'Sales', amount, cost });
+      save(); toast('Sale saved ✓'); route();
+    }
+    else if (kind === 'expense') {
+      const amount = Number(f.amount);
+      if (!f.title.trim() || !(amount > 0)) return toast('Enter an expense and a valid amount.');
+      D.expenses.push({ id: uid(), date: f.date || today(), title: f.title.trim(), category: f.category || 'Other', amount });
+      save(); toast('Expense saved ✓'); route();
+    }
+    else if (kind === 'inv') {
+      const amount = Number(f.amount);
+      if (!f.title.trim() || !(amount > 0)) return toast('Enter a description and a valid amount.');
+      D.investments.push({ id: uid(), date: f.date || today(), title: f.title.trim(), category: f.category, amount });
+      save(); toast('Investment saved ✓'); route();
+    }
+    else if (kind === 'loan') {
+      const amount = Number(f.amount);
+      if (!f.party.trim() || !(amount > 0)) return toast('Enter a customer or supplier name and a valid amount.');
+      D.loans.push({ id: uid(), kind: f.kind, party: f.party.trim(), amount, date: f.date || today(), due: f.due || '', note: (f.note || '').trim(), repayments: [] });
+      save(); toast('Credit record saved ✓'); route();
+    }
+    else if (kind === 'repay') {
+      const L = D.loans.find(l => l.id === form.dataset.id);
+      const amt = Number(f.amount);
+      if (!L || !(amt > 0)) return toast('Enter a valid amount.');
+      if (amt > loanOut(L)) return toast(`Amount is more than the outstanding ${money(loanOut(L))}.`);
+      L.repayments.push({ date: today(), amount: amt });
+      save(); toast(loanOut(L) === 0 ? 'Fully settled 🎉' : 'Repayment recorded ✓'); route();
+    }
+    else if (kind === 'profile') {
+      const name = f.name.trim(), shop = f.shop.trim(), gst = (f.gst || '').trim().toUpperCase();
+      if (!name || !shop) return toast('Name and shop name are required.');
+      if (gst && !/^\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/.test(gst)) return toast('GST number looks incorrect (15 characters). Leave it blank if not registered.');
+      try {
+        await Auth.updateProfile({ name, shop, gst });
+        user.name = name; user.shop = shop; user.gst = gst; paintShell(); toast('Profile updated ✓'); route();
+      } catch (err) { toast(err.message || 'Could not update profile.'); }
+    }
+  });
+
+  paintShell();
+  window.addEventListener('hashchange', route);
+  route();
+})();

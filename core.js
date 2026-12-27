@@ -1,0 +1,205 @@
+/* KAAMSETU core: auth (Supabase or local demo), data store and helpers */
+(function () {
+  const cfg = window.KAAMSETU_CONFIG || {};
+  const LS_USERS = 'kaamsetu:users';
+  const LS_SESSION = 'kaamsetu:session';
+
+  const $ = (s, r = document) => r.querySelector(s);
+  const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const money = n => '₹' + Math.round(Number(n) || 0).toLocaleString('en-IN');
+  const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
+  const today = () => { const d = new Date(); return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };
+
+  function toast(msg) {
+    let t = $('#toast');
+    if (!t) { t = document.createElement('div'); t.id = 'toast'; t.className = 'toast'; document.body.appendChild(t); }
+    t.textContent = msg; t.classList.add('show');
+    clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('show'), 2600);
+  }
+
+  /* ---------- Auth ---------- */
+  const hasSupabase = () => !!(cfg.SUPABASE_URL && cfg.SUPABASE_ANON_KEY && window.supabase);
+  let sbc = null;
+  const sb = () => (sbc = sbc || window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY));
+  const siteUrl = file => location.origin + location.pathname.replace(/[^/]*$/, '') + file;
+
+  async function sha(text) {
+    const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+    return Array.from(new Uint8Array(buf)).map(x => x.toString(16).padStart(2, '0')).join('');
+  }
+  const getUsers = () => JSON.parse(localStorage.getItem(LS_USERS) || '[]');
+  const setUsers = u => localStorage.setItem(LS_USERS, JSON.stringify(u));
+
+  const Auth = {
+    mode() { return hasSupabase() ? 'supabase' : 'local'; },
+
+    async current() {
+      // Guest test session always works, even when Supabase is configured
+      const sid = localStorage.getItem(LS_SESSION);
+      if (sid === 'guest-test') {
+        const g = getUsers().find(x => x.id === sid);
+        if (g) return { id: g.id, name: g.name, shop: g.shop, gst: g.gst || '', email: '', provider: 'guest' };
+      }
+      if (this.mode() === 'supabase') {
+        const { data } = await sb().auth.getSession();
+        const u = data.session && data.session.user;
+        if (!u) return null;
+        const m = u.user_metadata || {};
+        return { id: u.id, name: m.name || u.email, shop: m.shop || 'My Shop', gst: m.gst || '', email: u.email, provider: (u.app_metadata && u.app_metadata.provider) || 'email' };
+      }
+      const id = localStorage.getItem(LS_SESSION);
+      if (!id) return null;
+      const u = getUsers().find(x => x.id === id);
+      return u ? { id: u.id, name: u.name, shop: u.shop, gst: u.gst || '', email: u.email, provider: u.provider } : null;
+    },
+
+    async signUp({ name, shop, gst = '', email, password }) {
+      if (this.mode() === 'supabase') {
+        const { data, error } = await sb().auth.signUp({ email, password, options: { data: { name, shop, gst }, emailRedirectTo: siteUrl('dashboard.html') } });
+        if (error) throw error;
+        return { needsConfirm: !(data && data.session) };
+      }
+      const users = getUsers();
+      if (users.some(u => u.email === email)) throw new Error('An account with this email already exists. Please log in.');
+      const salt = uid();
+      const user = { id: uid(), name, shop, gst, email, provider: 'email', salt, pass: await sha(salt + password) };
+      users.push(user); setUsers(users);
+      localStorage.setItem(LS_SESSION, user.id);
+      return { needsConfirm: false };
+    },
+
+    async signIn({ email, password }) {
+      if (this.mode() === 'supabase') {
+        const { error } = await sb().auth.signInWithPassword({ email, password });
+        if (error) throw error;
+        return;
+      }
+      const u = getUsers().find(x => x.email === email && x.provider === 'email');
+      if (!u || (await sha(u.salt + password)) !== u.pass) throw new Error('Email or password is incorrect.');
+      localStorage.setItem(LS_SESSION, u.id);
+    },
+
+    async google() {
+      if (this.mode() === 'supabase') {
+        const { error } = await sb().auth.signInWithOAuth({ provider: 'google', options: { redirectTo: siteUrl('dashboard.html') } });
+        if (error) throw error;
+        return;
+      }
+      // DEMO mode: no real Google OAuth configured, so sign into a demo Google account.
+      const email = 'demo.shopkeeper@gmail.com';
+      const users = getUsers();
+      let u = users.find(x => x.email === email && x.provider === 'google');
+      if (!u) { u = { id: uid(), name: 'Demo Shopkeeper', shop: 'Demo Kirana Store', email, provider: 'google' }; users.push(u); setUsers(users); }
+      localStorage.setItem(LS_SESSION, u.id);
+    },
+
+    async updateProfile({ name, shop, gst = '' }) {
+      if (this.mode() === 'supabase') {
+        const { error } = await sb().auth.updateUser({ data: { name, shop, gst } });
+        if (error) throw error;
+        return;
+      }
+      const id = localStorage.getItem(LS_SESSION);
+      const users = getUsers();
+      const u = users.find(x => x.id === id);
+      if (u) { u.name = name; u.shop = shop; u.gst = gst; setUsers(users); }
+    },
+
+    async guest() {
+      // Test account: fixed id, sample books loaded once, stored only in this browser
+      const GUEST = { id: 'guest-test', name: 'Test Shopkeeper', shop: 'Test Kirana Store', gst: '', email: '', provider: 'guest' };
+      const users = getUsers();
+      if (!users.some(u => u.id === GUEST.id)) { users.push(GUEST); setUsers(users); }
+      if (!localStorage.getItem(Store.key(GUEST.id))) Store.save(GUEST.id, Store.sample());
+      localStorage.setItem(LS_SESSION, GUEST.id);
+    },
+
+    async signOut() {
+      if (this.mode() === 'supabase') await sb().auth.signOut();
+      localStorage.removeItem(LS_SESSION);
+    }
+  };
+
+  /* ---------- Supabase data layer (one row per record, owner-only via RLS) ---------- */
+  const num = v => Number(v) || 0;
+  const TABLES = {
+    sales: {
+      from: r => ({ id: r.id, date: r.date, title: r.title, category: r.category, amount: num(r.amount), cost: num(r.cost) }),
+      to: x => ({ id: x.id, date: x.date, title: x.title, category: x.category || 'Sales', amount: num(x.amount), cost: num(x.cost) })
+    },
+    expenses: {
+      from: r => ({ id: r.id, date: r.date, title: r.title, category: r.category, amount: num(r.amount) }),
+      to: x => ({ id: x.id, date: x.date, title: x.title, category: x.category || 'Other', amount: num(x.amount) })
+    },
+    investments: {
+      from: r => ({ id: r.id, date: r.date, title: r.title, category: r.category, amount: num(r.amount) }),
+      to: x => ({ id: x.id, date: x.date, title: x.title, category: x.category || 'Equipment', amount: num(x.amount) })
+    },
+    loans: {
+      from: r => ({ id: r.id, kind: r.kind, party: r.party, amount: num(r.amount), date: r.date, due: r.due || '', note: r.note || '',
+        repayments: (r.repayments || []).map(p => ({ date: p.date, amount: num(p.amount) })) }),
+      to: x => ({ id: x.id, kind: x.kind, party: x.party, amount: num(x.amount), date: x.date, due: x.due || null, note: x.note || '', repayments: x.repayments || [] })
+    }
+  };
+
+  const Remote = {
+    async load() {
+      const out = {};
+      for (const t of Object.keys(TABLES)) {
+        const { data, error } = await sb().from(t).select('*').order('date', { ascending: true });
+        if (error) throw error;
+        out[t] = data.map(TABLES[t].from);
+      }
+      return out;
+    },
+    // Writes only what changed between two snapshots: upserts new/edited rows, deletes removed rows
+    async push(prev, next) {
+      const c = sb();
+      for (const t of Object.keys(TABLES)) {
+        const before = new Map((prev[t] || []).map(x => [x.id, JSON.stringify(x)]));
+        const changed = next[t].filter(x => before.get(x.id) !== JSON.stringify(x)).map(TABLES[t].to);
+        if (changed.length) { const { error } = await c.from(t).upsert(changed); if (error) throw error; }
+        const keep = new Set(next[t].map(x => x.id));
+        const removed = (prev[t] || []).filter(x => !keep.has(x.id)).map(x => x.id);
+        if (removed.length) { const { error } = await c.from(t).delete().in('id', removed); if (error) throw error; }
+      }
+    }
+  };
+
+  /* ---------- Data store (per shopkeeper, browser only) ---------- */
+  const EMPTY = () => ({ sales: [], expenses: [], investments: [], loans: [] });
+  const Store = {
+    key: uid => 'kaamsetu:data:' + uid,
+    load(uid) {
+      try { const d = JSON.parse(localStorage.getItem(this.key(uid))); if (d) return Object.assign(EMPTY(), d); } catch (e) {}
+      return EMPTY();
+    },
+    save(uid, d) { localStorage.setItem(this.key(uid), JSON.stringify(d)); },
+    sample() {
+      const d = EMPTY();
+      const now = new Date();
+      const ymd = (m, day) => { const x = new Date(now.getFullYear(), now.getMonth() - m, 1); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`; };
+      const r = (a, b) => Math.round(a + Math.random() * (b - a));
+      const items = ['Rice 25kg', 'Sugar 5kg', 'Cooking oil 1L', 'Biscuit pack', 'Milk 1L', 'Soap box', 'Tea powder 500g', 'Atta 10kg', 'Dal 1kg', 'Cold drink'];
+      for (let m = 5; m >= 0; m--) {
+        for (let i = 0; i < 9; i++) {
+          const amount = r(300, 1600);
+          d.sales.push({ id: uid(), date: ymd(m, r(1, 28)), title: items[r(0, items.length - 1)] + ' sold', category: 'Sales', amount, cost: Math.round(amount * r(62, 82) / 100) });
+        }
+        d.expenses.push({ id: uid(), date: ymd(m, 2), title: 'Shop rent', category: 'Rent', amount: 8000 });
+        d.expenses.push({ id: uid(), date: ymd(m, 5), title: 'Electricity bill', category: 'Utilities', amount: r(900, 1600) });
+        d.expenses.push({ id: uid(), date: ymd(m, 7), title: 'Helper salary', category: 'Salary', amount: 6000 });
+        d.expenses.push({ id: uid(), date: ymd(m, 15), title: 'Transport / delivery', category: 'Transport', amount: r(300, 700) });
+      }
+      d.investments.push({ id: uid(), date: ymd(5, 10), title: 'Display rack', category: 'Furniture', amount: 12000 });
+      d.investments.push({ id: uid(), date: ymd(2, 12), title: 'Visi cooler (fridge)', category: 'Equipment', amount: 28000 });
+      d.loans.push({ id: uid(), kind: 'lend', party: 'Ramesh Traders (customer)', amount: 5000, date: ymd(3, 9), due: ymd(0, 10), note: 'Credit sale, paying monthly', repayments: [{ date: ymd(2, 20), amount: 2000 }] });
+      d.loans.push({ id: uid(), kind: 'borrow', party: 'Sharma Wholesale (supplier)', amount: 15000, date: ymd(2, 18), due: ymd(0, 5), note: 'Stock bought on credit', repayments: [] });
+      return d;
+    },
+    empty: EMPTY
+  };
+
+  window.KS = { cfg, $, $$, esc, money, uid, today, toast, Auth, Store, Remote, hasSupabase };
+})();

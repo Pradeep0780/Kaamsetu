@@ -1,0 +1,104 @@
+/* Landing page: auth modal, login / sign-up / Google */
+(async function () {
+  const { Auth, $, $$, toast, hasSupabase } = KS;
+  const modal = $('#authModal');
+  const errBox = $('#authErr');
+  const okBox = $('#authOk');
+
+  const GSTIN = /^\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/;
+  function showMsg(el, msg) { el.textContent = msg || ''; el.classList.toggle('hidden', !msg); }
+  function setTab(tab) {
+    $$('.tab').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
+    $('#loginForm').classList.toggle('hidden', tab !== 'login');
+    $('#signupForm').classList.toggle('hidden', tab !== 'signup');
+    $('#authTitle').textContent = tab === 'login' ? 'Welcome back' : 'Create your shop account';
+    $('#authSub').textContent = tab === 'login' ? 'Log in to manage your shop.' : 'Start tracking your shop in about 2 minutes.';
+    showMsg(errBox, ''); showMsg(okBox, '');
+  }
+  const openModal = tab => { modal.classList.add('open'); setTab(tab); };
+  const closeModal = () => modal.classList.remove('open');
+
+  $$('[data-open-auth]').forEach(b => b.addEventListener('click', () => openModal(b.dataset.openAuth)));
+  $$('[data-close]').forEach(b => b.addEventListener('click', closeModal));
+  $$('.tab').forEach(b => b.addEventListener('click', () => setTab(b.dataset.tab)));
+  modal.addEventListener('click', e => { if (e.target === modal) closeModal(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal(); });
+
+  $('#modeNote').textContent = hasSupabase()
+    ? 'Secured by Supabase Auth.'
+    : 'Demo mode: accounts are saved in this browser. Add Supabase keys in assets/js/config.js for real Google sign-in.';
+
+  // If already signed in, the nav button goes straight to the dashboard
+  const existing = await Auth.current();
+  if (existing) {
+    const nl = $('#navLogin');
+    nl.textContent = 'Go to dashboard';
+    nl.onclick = () => (location.href = 'dashboard.html');
+  }
+
+  async function run(btn, fn) {
+    const label = btn.textContent;
+    btn.disabled = true; btn.textContent = 'Please wait…';
+    showMsg(errBox, ''); showMsg(okBox, '');
+    try { await fn(); }
+    catch (err) { showMsg(errBox, err.message || 'Something went wrong. Please try again.'); }
+    finally { btn.disabled = false; btn.textContent = label; }
+  }
+
+  $('#loginForm').addEventListener('submit', e => {
+    e.preventDefault();
+    const f = new FormData(e.target);
+    const email = String(f.get('email') || '').trim();
+    const password = String(f.get('password') || '');
+    if (!email || !password) return showMsg(errBox, 'Please enter your email and password.');
+    run(e.submitter || e.target.querySelector('button'), async () => {
+      await Auth.signIn({ email, password });
+      toast('Welcome back!');
+      location.href = 'dashboard.html';
+    });
+  });
+
+  $('#signupForm').addEventListener('submit', e => {
+    e.preventDefault();
+    const f = new FormData(e.target);
+    const data = {
+      shop: String(f.get('shop') || '').trim(),
+      gst: String(f.get('gst') || '').trim().toUpperCase(),
+      name: String(f.get('name') || '').trim(),
+      email: String(f.get('email') || '').trim(),
+      password: String(f.get('password') || '')
+    };
+    if (!data.shop || !data.name || !data.email) return showMsg(errBox, 'Please fill in all the fields.');
+    if (data.gst && !GSTIN.test(data.gst)) return showMsg(errBox, 'GST number looks incorrect. It should be 15 characters, e.g. 22AAAAA0000A1Z5. Leave it blank if you do not have one.');
+    if (data.password.length < 6) return showMsg(errBox, 'Password must be at least 6 characters.');
+    if (data.password !== f.get('confirm')) return showMsg(errBox, 'The two passwords do not match.');
+    run(e.submitter || e.target.querySelector('button'), async () => {
+      const res = await Auth.signUp(data);
+      if (res && res.needsConfirm) {
+        showMsg(okBox, 'Account created! Check your email to confirm, then log in.');
+        setTab('login');
+        showMsg(okBox, 'Account created! Check your email to confirm, then log in.');
+        return;
+      }
+      toast('Account created. Welcome to KAAMSETU!');
+      location.href = 'dashboard.html';
+    });
+  });
+
+  async function enterAsGuest(btn) {
+    run(btn, async () => {
+      await Auth.guest();
+      toast('Test account ready. Sample data loaded.');
+      location.href = 'dashboard.html';
+    });
+  }
+  $('#guestBtn').addEventListener('click', e => enterAsGuest(e.currentTarget));
+  $('#heroGuest').addEventListener('click', e => enterAsGuest(e.currentTarget));
+
+  $('#googleBtn').addEventListener('click', e => {
+    run(e.currentTarget, async () => {
+      await Auth.google();
+      if (!hasSupabase()) { toast('Signed in with Google (demo account)'); location.href = 'dashboard.html'; }
+    });
+  });
+})();
