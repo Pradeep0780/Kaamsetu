@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>KAAMSETU · Your shop's right hand</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230d3b30'/%3E%3Ctext x='32' y='46' font-size='40' font-family='Georgia,serif' font-weight='700' text-anchor='middle' fill='%23f4a62a'%3EK%3C/text%3E%3C/svg%3E">
+  <meta name="description" content="KAAMSETU tracks shop sales, profit, loss, investments and credit for shop owners, in one simple dashboard.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700;9..144,800&family=Manrope:wght@400;500;600;700;800&family=Noto+Sans+Devanagari:wght@600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/css/style.css">
+  <script src="assets/js/config.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="assets/js/core.js"></script>
+  <script src="assets/js/landing.js" defer></script>
+</head>
+<body>
+
+<header class="topbar-land">
+  <div class="wrap">
+    <a class="logo" href="index.html"><span class="logo-mark">K</span>KAAMSETU</a>
+    <nav class="land-links">
+      <a href="#about">About us</a>
+      <a href="#modules">What we do</a>
+      <a href="#how">How it works</a>
+    </nav>
+    <div class="nav-actions">
+      <button class="btn ghost sm" data-open-auth="login" id="navLogin">Log in</button>
+      <button class="btn sm" data-open-auth="signup">Sign up free</button>
+    </div>
+  </div>
+</header>
+
+<!-- HERO -->
+<section class="hero">
+  <div class="wrap">
+    <div>
+      <span class="kicker">Built only for shop owners in India</span>
+      <h1>Your shop's <em>right hand</em> for every rupee.</h1>
+      <p class="lead">KAAMSETU is the accountant that sits beside you at the counter. Log shop sales and expenses, see whether your shop is in profit or loss, and keep honest records of credit you give to customers and credit you take from suppliers.</p>
+      <div class="cta">
+        <button class="btn saffron" data-open-auth="signup">Start free →</button>
+        <button class="btn ghost" data-open-auth="login">I already have an account</button>
+        <button class="btn ghost" id="heroGuest" type="button">Try as guest</button>
+      </div>
+      <div class="hint"><span>No accounting degree needed</span><span>Google or email sign-in</span><span>Works on any phone</span></div>
+    </div>
+
+    <aside class="ledger" aria-hidden="true">
+      <div class="ledger-head">
+        <small>Net position · this month</small>
+        <b>+ ₹32,980 <span>profit</span></b>
+      </div>
+      <div class="ledger-row"><span>Atta 10kg · 12 sold</span><span class="amt good">+ ₹14,400</span></div>
+      <div class="ledger-row"><span>Electricity bill</span><span class="amt bad">− ₹1,450</span></div>
+      <div class="ledger-row"><span>Display rack (investment)</span><span class="amt" style="color:#2f5d9e">₹12,000 asset</span></div>
+      <div class="ledger-row"><span>Mohan Kirana · credit repaid</span><span class="amt good">+ ₹3,000</span></div>
+      <div class="ledger-row"><span>Parle Agro · due in 4 days</span><span class="amt" style="color:var(--warn)">₹9,600</span></div>
+      <div class="ledger-foot"><span>Advice</span><span>Electricity is up 18% this month</span></div>
+    </aside>
+  </div>
+</section>
+
+<!-- NUMBERS -->
+<section class="band">
+  <div class="wrap">
+    <div class="stat"><b>6</b><span>Core modules in one dashboard</span></div>
+    <div class="stat"><b>2</b><span>Sign-in ways: Google or email</span></div>
+    <div class="stat"><b>12</b><span>Months of shop profit history</span></div>
+    <div class="stat"><b>₹0</b><span>Cost to start, every shopkeeper</span></div>
+  </div>
+</section>
+
+<!-- WHAT WE DO -->
+<section class="section" id="modules">
+  <div class="wrap">
+    <div class="section-head">
+      <span class="kicker">What we do</span>
+      <h2>Everything your accountant would ask for, in one place.</h2>
+      <p>No spreadsheets, no jargon. Just the numbers you need to run the shop well.</p>
+    </div>
+    <div class="modules">
+      <div class="module"><div class="n">01</div><div><h3>Sales &amp; transactions</h3><p>Record each sale with its cost price. Revenue, margin and per-item profit are worked out for you.</p></div></div>
+      <div class="module"><div class="n">02</div><div><h3>Profit &amp; loss</h3><p>Monthly and all-time statements show gross profit, expenses and net profit or loss in one glance.</p></div></div>
+      <div class="module"><div class="n">03</div><div><h3>Expense control</h3><p>Shop rent, staff salary, electricity and delivery costs are grouped by category, with your biggest cost called out.</p></div></div>
+      <div class="module"><div class="n">04</div><div><h3>Investment tracker</h3><p>See how much your shop has put into coolers, racks and equipment, kept apart from day-to-day costs.</p></div></div>
+      <div class="module"><div class="n">05</div><div><h3>Credit &amp; loans</h3><p>Know which customers owe your shop and which suppliers you owe, with due dates, part payments and overdue alerts.</p></div></div>
+      <div class="module"><div class="n">06</div><div><h3>Private shop account</h3><p>Each shop gets its own secure dashboard, signed in with Google or email and password.</p></div></div>
+    </div>
+  </div>
+</section>
+
+<!-- HOW IT WORKS -->
+<section class="section how" id="how">
+  <div class="wrap">
+    <div class="section-head">
+      <span class="kicker">How it works</span>
+      <h2>From sign-up to your first profit report in three steps.</h2>
+    </div>
+    <div class="timeline">
+      <div class="tstep"><div class="dot">1</div><h3>Open your shop account</h3><p>Sign up with Google or email and tell us your shop name. Done in under a minute.</p></div>
+      <div class="tstep"><div class="dot">2</div><h3>Note the day's business</h3><p>Add sales, expenses, investments and loans from the dashboard as you go.</p></div>
+      <div class="tstep"><div class="dot">3</div><h3>Read the story in numbers</h3><p>See whether you made or lost money, and get plain-language advice on what to do next.</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- ABOUT US -->
+<section class="section" id="about" style="padding-top:104px">
+  <div class="wrap">
+    <div class="about">
+      <div>
+        <span class="kicker">About us</span>
+        <h2>We build the bridge between your counter and clear money decisions.</h2>
+        <p><strong>KAAMSETU</strong> means <em>the bridge to work</em>. We built it only for shops: kirana stores, medical shops, general stores and wholesalers who work hard every day but rarely find time for bookkeeping.</p>
+        <p>A shop owner should not need a finance degree to know whether the month was good. We do the accounting quietly in the background, so you can focus on your customers.</p>
+        <div class="hindi">कामसेतु — आपके काम का साथी</div>
+      </div>
+      <div class="pillars">
+        <div class="pillar"><b>Our mission</b><span>Make professional-grade accounting simple, fast and free for small shops.</span></div>
+        <div class="pillar"><b>Our vision</b><span>Every shopkeeper in India runs the business with confidence, backed by real numbers.</span></div>
+        <div class="pillar"><b>Our promise</b><span>Plain language, big actions and your data kept private to your shop.</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="wrap" style="margin-top:104px">
+  <div class="cta-band">
+    <div>
+      <h2>Ready to know your real profit?</h2>
+      <p>Open your shop's dashboard today. It takes less than a minute.</p>
+    </div>
+    <button class="btn light" data-open-auth="signup">Create my free account →</button>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <div>
+      <div class="logo"><span class="logo-mark">K</span>KAAMSETU</div>
+      <div class="small" style="margin-top:6px">Your shop's right hand · Bokāro, Jharkhand, India</div>
+    </div>
+    <div class="small">© 2026 KAAMSETU. All rights reserved.</div>
+  </div>
+</footer>
+
+<!-- AUTH MODAL -->
+<div class="modal-bg" id="authModal" role="dialog" aria-modal="true" aria-labelledby="authTitle">
+  <div class="modal">
+    <button class="close" data-close aria-label="Close">×</button>
+    <span class="logo-mark">K</span>
+    <h2 id="authTitle">Welcome back</h2>
+    <p class="muted" id="authSub">Log in to manage your shop.</p>
+
+    <div class="tabs">
+      <button class="tab active" data-tab="login" type="button">Log in</button>
+      <button class="tab" data-tab="signup" type="button">Sign up</button>
+    </div>
+
+    <div class="err hidden" id="authErr"></div>
+    <div class="ok hidden" id="authOk"></div>
+
+    <button class="btn google" id="googleBtn" type="button"><span class="g-icon"></span>Continue with Google</button>
+    <button class="btn ghost full" id="guestBtn" type="button" style="margin-top:10px">Try as guest (test account)</button>
+    <div class="divider">or with email</div>
+
+    <form id="loginForm" novalidate>
+      <div class="field"><label for="li-email">Email</label><input id="li-email" name="email" type="email" required placeholder="you@shop.com" autocomplete="email"></div>
+      <div class="field"><label for="li-pass">Password</label><input id="li-pass" name="password" type="password" required placeholder="Your password" autocomplete="current-password"></div>
+      <button class="btn full" type="submit">Log in to dashboard</button>
+    </form>
+
+    <form id="signupForm" class="hidden" novalidate>
+      <div class="grid2">
+        <div class="field"><label for="su-shop">Shop name</label><input id="su-shop" name="shop" required placeholder="Sharma Kirana"></div>
+        <div class="field"><label for="su-name">Your name</label><input id="su-name" name="name" required placeholder="Rakesh Sharma"></div>
+      </div>
+      <div class="field"><label for="su-email">Email</label><input id="su-email" name="email" type="email" required placeholder="you@shop.com" autocomplete="email"></div>
+      <div class="field"><label for="su-gst">GST number <span class="muted" style="font-weight:600">(optional)</span></label><input id="su-gst" name="gst" placeholder="e.g. 22AAAAA0000A1Z5" maxlength="15" style="text-transform:uppercase"></div>
+      <div class="grid2">
+        <div class="field"><label for="su-pass">Password</label><input id="su-pass" name="password" type="password" minlength="6" required placeholder="Min. 6 characters" autocomplete="new-password"></div>
+        <div class="field"><label for="su-pass2">Confirm</label><input id="su-pass2" name="confirm" type="password" minlength="6" required placeholder="Repeat password" autocomplete="new-password"></div>
+      </div>
+      <button class="btn full" type="submit">Create shop account</button>
+    </form>
+
+    <p class="small muted center" style="margin:18px 0 0" id="modeNote"></p>
+  </div>
+</div>
+
+</body>
+</html>
