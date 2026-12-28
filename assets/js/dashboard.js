@@ -603,9 +603,24 @@
     $('#today-label').textContent = new Date().toLocaleDateString(KS.lib.locale(), { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
   }
 
+  /* ---------- hideable left sidebar (desktop drawer) ---------- */
+  const drawer = () => document.getElementById('sidebar');
+  const scrimEl = () => document.querySelector('.scrim');
+  const setDrawer = open => {
+    const sb = drawer(); if (!sb) return;
+    sb.classList.toggle('open', open);
+    sb.setAttribute('aria-hidden', open ? 'false' : 'true');
+    const sc = scrimEl(); if (sc) sc.classList.toggle('show', open);
+    document.body.classList.toggle('drawer-open', open);
+    const toggle = document.querySelector('.menu-toggle');
+    if (toggle) toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+    if (open) { const first = sb.querySelector('.side-link'); if (first) first.focus({ preventScroll: true }); }
+  };
+
   function route() {
     const p = (location.hash || '#overview').slice(1);
     const page = PAGES[p] ? p : 'overview';
+    setDrawer(false);   // navigating always closes the drawer
     $$('.side-link[data-page]').forEach(a => a.classList.toggle('active', a.dataset.page === page));
     $('#page-title').textContent = TITLES[page];
     document.title = TITLES[page] + ' · KAAMSETU';
@@ -709,6 +724,11 @@
       if (b.salesId) { D.sales = D.sales.filter(x => x.id !== b.salesId); save(); }
       persistBills(); viewingBill = null; toast('Bill deleted'); route();
     }
+    else if (act === 'toggle-sidebar') {
+      const sb = drawer();
+      if (sb) setDrawer(!sb.classList.contains('open'));
+    }
+    else if (act === 'close-sidebar') { setDrawer(false); }
     else if (act === 'logout') {
       await Auth.signOut();
       location.replace('index.html');
@@ -792,6 +812,9 @@
   });
 
   paintShell();
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape') setDrawer(false);
+  });
   window.addEventListener('hashchange', route);
   route();
 })();

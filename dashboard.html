@@ -23,7 +23,17 @@
 </head>
 <body>
 
-<aside class="sidebar" aria-label="Main menu">
+<header class="dash-topbar">
+  <button class="menu-toggle" data-act="toggle-sidebar" type="button" aria-label="Toggle menu" aria-expanded="false" aria-controls="sidebar">
+    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/></svg>
+  </button>
+  <a class="logo" href="index.html"><img class="logo-img" src="assets/img/kaamsetu-mark.png" alt="KAAMSETU" width="36" height="36">KAAMSETU</a>
+  <button class="btn ghost sm" data-act="logout" type="button">Sign out</button>
+</header>
+
+<div class="scrim" data-act="close-sidebar" aria-hidden="true"></div>
+
+<aside class="sidebar" id="sidebar" aria-label="Main menu" aria-hidden="true">
   <a class="logo" href="index.html"><img class="logo-img" src="assets/img/kaamsetu-mark.png" alt="KAAMSETU" width="40" height="40">KAAMSETU</a>
 
   <nav class="sidebar-nav" aria-label="Main menu">
@@ -45,11 +55,6 @@
     <button class="btn ghost sm sidebar-logout" data-act="logout" type="button">Sign out</button>
   </div>
 </aside>
-
-<header class="mobile-topbar">
-  <a class="logo" href="index.html"><img class="logo-img" src="assets/img/kaamsetu-mark.png" alt="KAAMSETU" width="36" height="36">KAAMSETU</a>
-  <button class="btn ghost sm" data-act="logout" type="button">Sign out</button>
-</header>
 
 <main class="main">
   <div class="topbar">

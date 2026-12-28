@@ -226,6 +226,7 @@
     "My Shop": "मेरी दुकान",
     "Sign out": "साइन आउट",
     "Open profile": "प्रोफ़ाइल खोलें",
+    "Toggle menu": "मेन्यू खोलें या बंद करें",
 
     // Overview
     "This month at a glance": "इस महीने एक नज़र में",
