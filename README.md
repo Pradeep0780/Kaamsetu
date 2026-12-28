@@ -4,7 +4,7 @@ Accounting dashboard for shopkeepers: sales, expenses, profit & loss, investment
 
 ## Pages
 - `index.html` — landing page (about us, features, how it works) with **Log in / Sign up** modal (Google or email).
-- `dashboard.html` — shopkeeper dashboard with menus: Overview, Transactions, Profit & Loss, Investments, Lending, **Bill**, Settings. The Bill page makes a customer invoice (customer name, optional phone/address, goods with qty × rate, discount, totals), prints it or saves it as PDF, keeps a running bill number (INV-0001…), and posts the sale into the ledger so Profit & Loss stays accurate. The linked sale is removed if the bill is deleted.
+- `dashboard.html` — shopkeeper dashboard with a left sidebar: Overview, Profit & Loss, Investments, Lending, **Bill**, with **Settings pinned at the bottom next to the shop account** (avatar, name, shop shown there; tap to jump straight to your profile) and Sign out beneath it. On phones the sidebar hides and a bottom icon bar (7 entries) + slim top bar take over. The Bill page makes a customer invoice (customer name, optional phone/address, goods with qty × rate, discount, totals), prints it or saves it as PDF, keeps a running bill number (INV-0001…), and posts the sale into the ledger so Profit & Loss stays accurate. The linked sale is removed if the bill is deleted.
 
 ## Run locally
 No build step. Serve the folder with any static server:

@@ -61,6 +61,12 @@ function loadPage(htmlFile, { seed } = {}) {
       ['overview rendered', /This month|Overview|Overview at a glance|at a glance/i.test(window.document.body.textContent)],
       ['revenue figure from seeded sale', html.length > 200],
       ['no fatal JS error banner', !/Could not load/i.test(window.document.body.textContent)],
+      ['left sidebar shell present', !!window.document.querySelector('.sidebar')],
+      ['Settings gear pinned in sidebar foot', !!window.document.querySelector('.sidebar-foot .side-link[data-page="settings"]')],
+      ['account block routes to profile', !!window.document.querySelector('.account-block[data-act="go-profile"]')],
+      ['mobile top bar present', !!window.document.querySelector('.mobile-topbar')],
+      ['bottom nav has 7 entries (no overflow)', window.document.querySelectorAll('.bottomnav .side-link').length === 7],
+      ['sidebar has avatar/name/shop', !!window.document.querySelector('#uavatar') && window.document.querySelector('#uname').textContent.length > 0],
     ];
     /* bill view: seeded bill renders, form shows, printable sheet works */
     window.eval("location.hash = 'bill'");

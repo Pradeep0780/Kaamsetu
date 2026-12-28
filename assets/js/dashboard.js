@@ -552,7 +552,7 @@
     return `
       ${pageHead('Settings', 'Manage your shop profile and data', '')}
       <div class="grid-2">
-        <div class="card">
+        <div class="card" id="profile-card">
           <h3>Shop profile</h3>
           <form data-form="profile">
             <div class="field"><label for="pf-shop">Shop name</label><input id="pf-shop" name="shop" required value="${esc(user.shop)}" data-mic="text"></div>
@@ -664,6 +664,24 @@
     else if (act === 'reset') {
       if (!confirm('Erase ALL records? This cannot be undone.')) return;
       D = Store.empty(); BILLS = []; persistBills(); save(); toast('All records erased'); route();
+    }
+    else if (act === 'go-profile') {
+      const reveal = () => setTimeout(() => {
+        const el = document.getElementById('profile-card');
+        if (!el) return;
+        if (typeof el.scrollIntoView === 'function') el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        el.classList.add('flash');
+        setTimeout(() => el.classList.remove('flash'), 1700);
+        const first = el.querySelector('input[name="shop"]');
+        if (first && typeof first.focus === 'function') { try { first.focus({ preventScroll: true }); } catch (e) { first.focus(); } }
+      }, 90);
+      if ((location.hash || '').replace('#', '') === 'settings') {
+        route();            // re-render, then reveal
+        reveal();
+      } else {
+        window.addEventListener('hashchange', reveal, { once: true });
+        location.hash = 'settings';   // hashchange fires route() + reveal()
+      }
     }
     else if (act === 'bill-add-item') {
       const tb = $('#bill-items');
