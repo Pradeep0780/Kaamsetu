@@ -9,19 +9,45 @@ Accounting dashboard for shopkeepers: sales, expenses, profit & loss, investment
 ## Run locally
 No build step. Serve the folder with any static server:
 ```
-cd KAAMSETU
+cd Kaamsetu
 python3 -m http.server 8080
 ```
 Open http://localhost:8080 .
 
+## Project layout
+```
+index.html, dashboard.html   the two pages
+assets/css/style.css         all styles
+assets/js/lib.js             shared pure helpers (single source of truth, unit-tested)
+assets/js/config.js          app config — APP_NAME, Supabase keys (anon key is public-by-design)
+assets/js/core.js            auth (Supabase or local demo), data store, Supabase read/write
+assets/js/landing.js         landing page: auth modal, login / sign-up / Google
+assets/js/dashboard.js       dashboard: rendering, charts, forms
+supabase/schema.sql          tables, row-level security, triggers, indexes for the cloud backend
+tests/                       node:test unit + integration tests (see below)
+tests_smoke/smoke.js         headless boot check of both pages (needs jsdom)
+```
+
 ## Enable real Google + email sign-in (Supabase)
 1. Create a free project at supabase.com.
-2. Authentication → Providers → **Google**: add a Google OAuth client ID/secret (from Google Cloud Console; add the Supabase callback URL as an authorised redirect URI).
-3. Authentication → URL Configuration: add your site URL (and `dashboard.html`) to the redirect allow-list.
-4. Paste the Project URL and anon key into `assets/js/config.js`.
+2. **Create the tables and row-level security.** Open the SQL editor and run `supabase/schema.sql` from this repo. It creates the `sales`, `expenses`, `investments` and `loans` tables, RLS policies that scope every row to its owner (`user_id = auth.uid()`, a shop only ever sees its own rows) and indexes. Without this step cloud sync cannot work; the anon key committed in `config.js` is public, so without RLS anyone could read every other shop's data. This matches the live `kaamsetu` project (ref `tjuqkztnlyvydbhfikxe`), which already has these tables and policies.
+3. Authentication → Providers → **Google**: add a Google OAuth client ID/secret (from Google Cloud Console; add the Supabase callback URL as an authorised redirect URI).
+4. Authentication → URL Configuration: add your site URL (and `dashboard.html`) to the redirect allow-list.
+5. Paste the Project URL and anon key into `assets/js/config.js` — or, better, copy `assets/js/config.local.js.example` to `assets/js/config.local.js` and put them there so your real keys stay out of git.
 
 Without these keys the app runs in **demo mode** (accounts stored in the browser, Google button signs into a demo account).
 
+## Tests
+Requires Node.js 22+ (no npm dependencies).
+```
+npm test          # unit + integration tests (lib.js helpers, auth, Store, Remote.push diff)
+npm run check     # syntax-check all JavaScript
+node tests_smoke/smoke.js   # optional: headless boot of both pages (npm install --no-save jsdom first)
+```
+CI (`.github/workflows/ci.yml`) runs both on every push and pull request, and verifies that every `assets/...` file referenced by the HTML actually exists.
+
 ## Notes
-- Financial data is kept in browser storage (localStorage) per shopkeeper. For multi-device sync, move the `Store` functions in `assets/js/core.js` to a database table.
-- Profit = (sale amount − cost price) − expenses. Investments are assets and are not counted as expenses. Cash-in-hand = sales − costs − expenses − investments − lent + repaid + borrowed − repaid.
+- Financial data is kept in browser storage (localStorage) per shopkeeper, and mirrored to Supabase when cloud mode is configured. Cloud writes only touch rows that changed since the last successful sync; a local mirror of the data is always kept on the device, so a sync failure never loses work.
+- Multi-device use: rows added on another device are never deleted by your saves, but a concurrent edit to the *same* row can be overwritten (last writer wins — the live database has no `updated_at`). To fix that, add the optional `updated_at` columns described at the bottom of `supabase/schema.sql` and reconcile against the server before overwriting.
+- Profit = (sale amount − cost price) − expenses. Investments are assets and are not counted as expenses.
+- Lending "collected" counts only repayments dated within the selected month.

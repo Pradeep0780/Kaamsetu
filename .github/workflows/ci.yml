@@ -1,0 +1,28 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Syntax-check all JavaScript
+        run: npm run check
+      - name: Run unit + integration tests
+        run: npm test
+      - name: Verify app assets referenced by HTML exist
+        run: |
+          set -e
+          OPTIONAL='^assets/js/config\.local\.js$'   # optional, git-ignored override — 404 is expected
+          for f in $(grep -rhoE '(src|href)="assets/[^"]+"' index.html dashboard.html | sed -E 's/(src|href)="(assets[^"]+)"/\2/' | sort -u); do
+            echo "$f" | grep -qE "$OPTIONAL" && { echo "skip optional $f"; continue; }
+            test -f "$f" || { echo "missing referenced asset: $f"; exit 1; }
+          done
+          echo "all referenced assets exist"

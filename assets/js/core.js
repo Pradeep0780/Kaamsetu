@@ -1,14 +1,29 @@
 /* KAAMSETU core: auth (Supabase or local demo), data store and helpers */
 (function () {
-  const cfg = window.KAAMSETU_CONFIG || {};
+  // Single source of truth for the GSTIN format used across the app.
+  const GSTIN = /^\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/;
+
+  // Base config from config.js, optionally overridden by a non-committed
+  // config.local.js that sets window.KAAMSETU_CONFIG_OVERRIDE (see .gitignore).
+  const cfg = Object.assign({}, window.KAAMSETU_CONFIG || {}, window.KAAMSETU_CONFIG_OVERRIDE || {});
+  const L = (typeof window !== 'undefined' && window.KAAMSETU_LIB)
+    || (typeof require !== 'undefined' ? require('./lib.js') : null)
+    || {};
   const LS_USERS = 'kaamsetu:users';
   const LS_SESSION = 'kaamsetu:session';
 
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
-  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const money = n => '₹' + Math.round(Number(n) || 0).toLocaleString('en-IN');
-  const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
+  const esc = L.esc;
+  const money = L.money;
+  const uid = () => {
+    if (globalThis.crypto && globalThis.crypto.getRandomValues) {
+      const b = new Uint8Array(12);
+      globalThis.crypto.getRandomValues(b);
+      return Array.from(b, x => x.toString(36).padStart(2, '0')).join('').slice(0, 16) + Date.now().toString(36);
+    }
+    return Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
+  };
   const today = () => { const d = new Date(); return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };
 
   function toast(msg) {
@@ -24,12 +39,39 @@
   const sb = () => (sbc = sbc || window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY));
   const siteUrl = file => location.origin + location.pathname.replace(/[^/]*$/, '') + file;
 
+  // SHA-256. Uses WebCrypto when available (secure context: https or localhost),
+  // and falls back to a pure-JS implementation otherwise. crypto.subtle is
+  // undefined on plain-http origins (e.g. a phone hitting the LAN IP), so the
+  // demo email sign-up / sign-in must still work there.
   async function sha(text) {
-    const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
-    return Array.from(new Uint8Array(buf)).map(x => x.toString(16).padStart(2, '0')).join('');
+    if (globalThis.crypto && globalThis.crypto.subtle) {
+      try {
+        const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+        return Array.from(new Uint8Array(buf)).map(x => x.toString(16).padStart(2, '0')).join('');
+      } catch (_) { /* fall through to JS implementation */ }
+    }
+    return shaJs(text);
   }
+
+  // Pure-JS SHA-256 lives in lib.js so it is unit-testable with known-answer vectors.
+  const shaJs = L.sha256;
   const getUsers = () => JSON.parse(localStorage.getItem(LS_USERS) || '[]');
   const setUsers = u => localStorage.setItem(LS_USERS, JSON.stringify(u));
+
+  // Validation shared by every Auth entry point. Kept in core.js (not just the
+  // landing page) so callers that bypass the UI can't create broken accounts.
+  const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+  function assertCredentials({ name, shop, gst = '', email, password }, { requireName = false } = {}) {
+    const e = String(email || '').trim();
+    if (!EMAIL_RE.test(e)) throw new Error('Enter a valid email address.');
+    if (String(password || '').length < 6) throw new Error('Password must be at least 6 characters.');
+    if (requireName) {
+      if (!String(name || '').trim()) throw new Error('Please enter the shopkeeper name.');
+      if (!String(shop || '').trim()) throw new Error('Please enter the shop name.');
+      if (gst && !/^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/i.test(String(gst).trim()))
+        throw new Error('GST number looks invalid (e.g. 22AAAAA0000A1Z5).');
+    }
+  }
 
   const Auth = {
     mode() { return hasSupabase() ? 'supabase' : 'local'; },
@@ -55,6 +97,7 @@
     },
 
     async signUp({ name, shop, gst = '', email, password }) {
+      assertCredentials({ name, shop, gst, email, password }, { requireName: true });
       if (this.mode() === 'supabase') {
         const { data, error } = await sb().auth.signUp({ email, password, options: { data: { name, shop, gst }, emailRedirectTo: siteUrl('dashboard.html') } });
         if (error) throw error;
@@ -70,6 +113,7 @@
     },
 
     async signIn({ email, password }) {
+      assertCredentials({ email, password });
       if (this.mode() === 'supabase') {
         const { error } = await sb().auth.signInWithPassword({ email, password });
         if (error) throw error;
@@ -153,15 +197,22 @@
       }
       return out;
     },
-    // Writes only what changed between two snapshots: upserts new/edited rows, deletes removed rows
+    // Writes only what changed between two snapshots: upserts new/edited rows, deletes removed rows.
+    // Both sides are run through TABLES[t].to() before comparison so the diff is stable: the
+    // previously-loaded rows (TABLES[t].from) and the in-memory rows would otherwise have
+    // different key order / coerced values (e.g. loan due '' vs null), which made JSON.stringify
+    // mismatch and re-upload the entire table on every save.
+    // Concurrency note: we only delete ids that were present in OUR last-known snapshot, so rows
+    // added on another device are never removed. However, a concurrent edit to the same row by
+    // another device can be clobbered on the next save. For multi-device safety, add an
+    // `updated_at` column and reconcile against the server's current rows (see supabase/schema.sql).
     async push(prev, next) {
       const c = sb();
       for (const t of Object.keys(TABLES)) {
-        const before = new Map((prev[t] || []).map(x => [x.id, JSON.stringify(x)]));
-        const changed = next[t].filter(x => before.get(x.id) !== JSON.stringify(x)).map(TABLES[t].to);
-        if (changed.length) { const { error } = await c.from(t).upsert(changed); if (error) throw error; }
-        const keep = new Set(next[t].map(x => x.id));
-        const removed = (prev[t] || []).filter(x => !keep.has(x.id)).map(x => x.id);
+        const ser = x => JSON.stringify(TABLES[t].to(x));
+        const { changed, removed } = L.diffById(ser, prev[t] || [], next[t] || []);
+        const rows = changed.map(TABLES[t].to);
+        if (rows.length) { const { error } = await c.from(t).upsert(rows); if (error) throw error; }
         if (removed.length) { const { error } = await c.from(t).delete().in('id', removed); if (error) throw error; }
       }
     }
@@ -201,5 +252,5 @@
     empty: EMPTY
   };
 
-  window.KS = { cfg, $, $$, esc, money, uid, today, toast, Auth, Store, Remote, hasSupabase };
+  window.KS = { cfg, $, $$, esc, money, uid, today, toast, GSTIN, Auth, Store, Remote, hasSupabase, lib: L };
 })();

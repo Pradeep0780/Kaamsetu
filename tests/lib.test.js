@@ -1,0 +1,153 @@
+'use strict';
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const L = require('../assets/js/lib.js');
+
+/* ---------- SHA-256 known-answer vectors (RFC 6234 / FIPS 180-4) ---------- */
+test('sha256 matches known answers', () => {
+  assert.equal(L.sha256(''), 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855');
+  assert.equal(L.sha256('abc'), 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad');
+  assert.equal(L.sha256('The quick brown fox jumps over the lazy dog'),
+    'd7a8fbb307d7809469ca9abcb0082e4f8d5651e46d3cdb762d02d0bf37c9e592');
+});
+
+/* ---------- esc: HTML escaping for interpolated values ---------- */
+test('esc escapes HTML-significant characters', () => {
+  assert.equal(L.esc('<b>&"x"</b>'), '&lt;b&gt;&amp;&quot;x&quot;&lt;/b&gt;');
+  assert.equal(L.esc("it's"), 'it&#39;s');
+  assert.equal(L.esc(''), '');
+  assert.equal(L.esc(null), '');
+  assert.equal(L.esc(42), '42');
+});
+
+/* ---------- money: whole-rupee display ---------- */
+test('money formats and rounds for display', () => {
+  assert.equal(L.money(0), '₹0');
+  assert.equal(L.money('not-a-number'), '₹0');
+  assert.equal(L.money(null), '₹0');
+  assert.equal(L.money(12345), '₹12,345');
+  assert.equal(L.money(1234.56), '₹1,235');       // display rounds, internal math must not rely on this
+  assert.equal(L.money(1234.4), '₹1,234');
+});
+
+/* ---------- sum / loanOut ---------- */
+test('sum adds a numeric field, tolerating bad input', () => {
+  const rows = [{ amount: 10 }, { amount: '20.5' }, { amount: 'junk' }, {}, null, { amount: 4 }];
+  assert.equal(L.sum(rows, 'amount'), 34.5);
+  assert.equal(L.sum(null, 'amount'), 0);
+  assert.equal(L.sum([], 'amount'), 0);
+});
+
+test('loanOut subtracts recorded repayments from the principal', () => {
+  assert.equal(L.loanOut({ amount: 5000, repayments: [{ amount: 2000 }, { amount: 500 }] }), 2500);
+  assert.equal(L.loanOut({ amount: 5000 }), 5000);
+  assert.equal(L.loanOut({ amount: 5000, repayments: [] }), 5000);
+  assert.equal(L.loanOut({ amount: 1000, repayments: [{ amount: 1500 }] }), -500);   // over-paid
+  assert.equal(L.loanOut(null), 0);
+});
+
+/* ---------- inM: 'YYYY-MM' filtering ---------- */
+test('inM matches the month of a YYYY-MM-DD date', () => {
+  assert.equal(L.inM({ date: '2026-03-05' }, '2026-03'), true);
+  assert.equal(L.inM({ date: '2026-03-05' }, '2026-04'), false);
+  assert.equal(L.inM({}, '2026-03'), false);
+  assert.equal(L.inM(null, '2026-03'), false);
+});
+
+/* ---------- shiftMonth across year boundaries ---------- */
+test('shiftMonth rolls across months and years', () => {
+  assert.equal(L.shiftMonth('2026-12', 1), '2027-01');
+  assert.equal(L.shiftMonth('2026-01', -1), '2025-12');
+  assert.equal(L.shiftMonth('2026-03', -3), '2025-12');
+  assert.equal(L.shiftMonth('2026-06', 0), '2026-06');
+  assert.equal(L.shiftMonth('2026-06', 12), '2027-06');
+});
+
+test('monthName / shortMonth render local dates', () => {
+  assert.match(L.monthName('2026-03'), /march/i);
+  assert.match(L.monthName('2026-03'), /2026/);
+  assert.match(L.shortMonth('2026-03'), /^mar/i);
+});
+
+/* ---------- groupBy: category roll-ups ---------- */
+test('groupBy totals by key, sorted descending, General fallback', () => {
+  const rows = [{ category: 'Rent', amount: 8000 }, { category: 'Salary', amount: 6000 },
+                { category: 'Rent', amount: 2000 }, { amount: '50' }, { category: 'Transport', amount: 'abc' }];
+  const out = L.groupBy(rows, 'category');
+  assert.deepEqual(out, [
+    { name: 'Rent', total: 10000 },
+    { name: 'Salary', total: 6000 },
+    { name: 'General', total: 50 },
+    { name: 'Transport', total: 0 },
+  ]);
+});
+
+/* ---------- computeStats: per-month roll-up ---------- */
+test('computeStats rolls up sales, costs, expenses and loans for a month', () => {
+  const D = {
+    sales: [
+      { date: '2026-01-05', amount: 1000, cost: 600 },
+      { date: '2026-01-15', amount: 500, cost: 400 },
+      { date: '2026-02-01', amount: 9000, cost: 100 },   // different month — excluded
+    ],
+    expenses: [{ date: '2026-01-10', amount: 200 }],
+    investments: [{ date: '2026-01-20', amount: 12000 }],
+    loans: [
+      { kind: 'lend', date: '2026-01-25', amount: 5000, repayments: [{ date: '2026-01-28', amount: 1500 }, { date: '2026-03-01', amount: 999 }] },
+      { kind: 'borrow', date: '2026-01-26', amount: 7000, repayments: [] },
+    ],
+  };
+  const s = L.computeStats(D, '2026-01');
+  assert.equal(s.revenue, 1500);
+  assert.equal(s.profit, 500);                 // 1500 - (600+400)
+  assert.equal(s.loss, 200);
+  assert.equal(s.net, 300);
+  assert.equal(s.invest, 12000);
+  assert.equal(s.lend, 5000);                  // only 'lend', excludes borrow
+  assert.equal(s.collected, 1500);              // only repayments dated this month
+  assert.equal(s.sales.length, 2);
+  assert.equal(L.computeStats(null, '2026-01').net, 0);
+});
+
+/* ---------- change: KPI comparison badge ---------- */
+test('change compares against previous period', () => {
+  assert.deepEqual(L.change(10, 10, '2026-02', 'up'), { txt: 'Same as Feb', cls: 'b-gray' });
+  assert.deepEqual(L.change(5, 0, '2026-02', 'neutral'), { txt: 'New vs Feb', cls: 'b-info' });
+  assert.deepEqual(L.change(5, 0, '2026-02', 'up'), { txt: 'New vs Feb', cls: 'b-good' });
+  assert.deepEqual(L.change(-5, 0, '2026-02', 'up'), { txt: 'New vs Feb', cls: 'b-bad' });
+  const up = L.change(150, 100, '2026-02', 'up');
+  assert.equal(up.cls, 'b-good');
+  assert.match(up.txt, /▲ 50%/);
+  const down = L.change(50, 100, '2026-02', 'up');
+  assert.equal(down.cls, 'b-bad');
+  assert.match(down.txt, /▼ 50%/);
+  assert.equal(L.change(50, 100, '2026-02', 'down').cls, 'b-good');   // lower is better for expenses
+  assert.equal(L.change(50, 100, '2026-02', 'neutral').cls, 'b-info');
+});
+
+/* ---------- diffById: stable cloud diff ---------- */
+test('diffById reports only genuinely changed rows and removals', () => {
+  // Canonical serializer (key order fixed) — the before/after rows may have
+  // different key insertion order, as happened with TABLES[t].from vs in-memory rows.
+  const ser = o => JSON.stringify({ id: o.id, amount: o.amount ?? null, due: o.due ?? null });
+  const before = [
+    { id: 'a', amount: 1 },
+    { id: 'b', amount: 2 },
+    { id: 'gone', amount: 3 },
+  ];
+  const after = [
+    { amount: 1, id: 'a' },          // same data, different key order → unchanged
+    { id: 'b', amount: 200 },        // edited
+    { id: 'c', amount: 4 },          // new
+  ];
+  const { changed, removed } = L.diffById(ser, before, after);
+  assert.deepEqual(changed.map(x => x.id).sort(), ['b', 'c']);
+  assert.deepEqual(removed, ['gone']);
+});
+
+test('diffById: fully empty snapshots produce no work', () => {
+  const ser = o => JSON.stringify(o);
+  assert.deepEqual(L.diffById(ser, [], []), { changed: [], removed: [] });
+  assert.deepEqual(L.diffById(ser, [{ id: 'a', v: 1 }], []), { changed: [], removed: ['a'] });
+  assert.deepEqual(L.diffById(ser, [], [{ id: 'a', v: 1 }]).changed.length, 1);
+});

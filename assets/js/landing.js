@@ -5,7 +5,7 @@
   const errBox = $('#authErr');
   const okBox = $('#authOk');
 
-  const GSTIN = /^\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/;
+  const GSTIN = KS.GSTIN;
   function showMsg(el, msg) { el.textContent = msg || ''; el.classList.toggle('hidden', !msg); }
   function setTab(tab) {
     $$('.tab').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
@@ -75,7 +75,6 @@
     run(e.submitter || e.target.querySelector('button'), async () => {
       const res = await Auth.signUp(data);
       if (res && res.needsConfirm) {
-        showMsg(okBox, 'Account created! Check your email to confirm, then log in.');
         setTab('login');
         showMsg(okBox, 'Account created! Check your email to confirm, then log in.');
         return;

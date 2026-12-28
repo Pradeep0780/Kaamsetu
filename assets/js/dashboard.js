@@ -6,11 +6,18 @@
   if (!user) { location.replace('index.html'); return; }
 
   // Cloud (Supabase) for real accounts; browser storage for guest / demo
-  const cloud = hasSupabase() && user.provider !== 'guest';
+  let cloud = hasSupabase() && user.provider !== 'guest';
   let D = Store.empty();
   if (cloud) {
-    try { D = await Remote.load(); }
-    catch (err) { toast('Could not load your data: ' + (err.message || 'check connection')); }
+    try {
+      D = await Remote.load();
+    } catch (err) {
+      // Cloud unavailable (offline, misconfigured, permissions) — fall back to the
+      // browser store so the app stays usable and the user can still work locally.
+      cloud = false;
+      D = Store.load(user.id);
+      toast('Could not reach the cloud — working from this browser for now. ' + (err.message || 'check connection'));
+    }
   } else {
     D = Store.load(user.id);
   }
@@ -20,13 +27,18 @@
   let period = today().slice(0, 7);                       // 'YYYY-MM' (selected month)
 
   // Called after every change. Cloud writes run in order, in the background.
+  // The snapshot is advanced only after a push succeeds — if a push fails, the
+  // next save diffs from the last snapshot the server actually accepted, so a
+  // transient error never silently drops edits. A local mirror is always kept
+  // so the browser still has a copy if the cloud is unreachable.
   const save = () => {
-    if (!cloud) { Store.save(user.id, D); return; }
+    Store.save(user.id, D);
+    if (!cloud) return;
     const prev = snapshot, next = clone(D);
-    snapshot = next;
     queue = queue
       .then(() => Remote.push(prev, next))
-      .catch(err => toast('Sync failed: ' + (err.message || 'check connection')));
+      .then(() => { snapshot = next; })
+      .catch(err => toast('Cloud sync failed: ' + (err.message || 'check connection') + ' — saved on this device, will retry on next edit'));
   };
   const view = $('#view');
   const T = today();
@@ -35,41 +47,10 @@
   const COLORS = { profit: '#17803d', loss: '#b93a24', investment: '#2f5d9e', lend: '#e8891a' };
   const LABELS = { profit: 'Profit', loss: 'Loss', investment: 'Investment', lend: 'Lend' };
 
-  /* ---------- helpers ---------- */
-  const sum = (arr, k) => arr.reduce((s, x) => s + (Number(x[k]) || 0), 0);
-  const loanOut = l => l.amount - sum(l.repayments, 'amount');
-  const inM = (x, k) => (x.date || '').slice(0, 7) === k;
-  const shiftMonth = (key, n) => { const [y, m] = key.split('-').map(Number); const d = new Date(y, m - 1 + n, 1); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; };
-  const monthName = k => new Date(k + '-01').toLocaleDateString('en-IN', { month: 'long', year: 'numeric' });
-  const shortMonth = k => new Date(k + '-01').toLocaleDateString('en-IN', { month: 'short' });
+  /* ---------- helpers (shared, unit-tested — assets/js/lib.js) ---------- */
+  const { sum, loanOut, inM, shiftMonth, monthName, shortMonth, groupBy, change, computeStats } = KS.lib;
   const lastSix = () => [5, 4, 3, 2, 1, 0].map(i => shiftMonth(period, -i));
-
-  function stats(k) {
-    const sales = D.sales.filter(x => inM(x, k));
-    const exp = D.expenses.filter(x => inM(x, k));
-    const inv = D.investments.filter(x => inM(x, k));
-    const lendNew = D.loans.filter(l => l.kind === 'lend' && inM(l, k));
-    const collected = sum(D.loans.filter(l => l.kind === 'lend').flatMap(l => l.repayments.filter(r => inM(r, k))), 'amount');
-    const revenue = sum(sales, 'amount');
-    const profit = revenue - sum(sales, 'cost');
-    const loss = sum(exp, 'amount');
-    return { sales, exp, inv, lendNew, revenue, profit, loss, net: profit - loss, invest: sum(inv, 'amount'), lend: sum(lendNew, 'amount'), collected };
-  }
-
-  function change(cur, prev, prevKey, mode) {
-    if (cur === prev) return { txt: `Same as ${shortMonth(prevKey)}`, cls: 'b-gray' };
-    if (prev === 0) return { txt: `New vs ${shortMonth(prevKey)}`, cls: mode === 'neutral' ? 'b-info' : (mode === 'up' ? 'b-good' : 'b-bad') };
-    const pct = Math.abs((cur - prev) / Math.abs(prev) * 100).toFixed(0);
-    const up = cur > prev;
-    const cls = mode === 'neutral' ? 'b-info' : ((up && mode === 'up') || (!up && mode === 'down') ? 'b-good' : 'b-bad');
-    return { txt: `${up ? '▲' : '▼'} ${pct}% vs ${shortMonth(prevKey)}`, cls };
-  }
-
-  function groupBy(arr, key) {
-    const m = {};
-    arr.forEach(x => { const k = x[key] || 'General'; m[k] = (m[k] || 0) + (Number(x.amount) || 0); });
-    return Object.entries(m).map(([name, total]) => ({ name, total })).sort((a, b) => b.total - a.total);
-  }
+  const stats = k => computeStats(D, k);
 
   const monthPicker = () => `<div class="head-actions"><input type="month" id="period" value="${period}" aria-label="Choose month"></div>`;
   const pageHead = (title, sub, extra = '') => `
@@ -129,7 +110,7 @@
         ${miniBars(series, labels, COLORS[key], 5)}
       </a>`;
     };
-    const cmpRows = S.map((s, i) => `<tr${i === 5 ? ' class="cur"' : ''}>
+    const cmpRows = S.map((s, i) => `<tr${i === 5 ? ' class="cur" style="background:#fdf6e6"' : ''}>
         <td><b>${monthName(keys[i])}</b></td>
         <td class="num good">${money(s.profit)}</td>
         <td class="num bad">${money(s.loss)}</td>
@@ -155,7 +136,7 @@
         <div class="card-head"><h3>Month-by-month comparison</h3><span class="small muted">Current month highlighted</span></div>
         <div class="table-wrap"><table>
           <thead><tr><th>Month</th><th class="num">Profit</th><th class="num">Loss</th><th class="num">Investment</th><th class="num">Lend</th><th class="num">Net</th></tr></thead>
-          <tbody>${cmpRows.replace('<tr>', '<tr style="background:#fdf6e6">').replace(/<tr>/g, '<tr>')}</tbody>
+          <tbody>${cmpRows}</tbody>
         </table></div>
       </div>`;
   }
@@ -468,6 +449,7 @@
       const blob = new Blob([JSON.stringify(D, null, 2)], { type: 'application/json' });
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob); a.download = 'kaamsetu-backup-' + today() + '.json'; a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
     }
     else if (act === 'reset') {
       if (!confirm('Erase ALL records? This cannot be undone.')) return;
@@ -522,7 +504,7 @@
     else if (kind === 'profile') {
       const name = f.name.trim(), shop = f.shop.trim(), gst = (f.gst || '').trim().toUpperCase();
       if (!name || !shop) return toast('Name and shop name are required.');
-      if (gst && !/^\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/.test(gst)) return toast('GST number looks incorrect (15 characters). Leave it blank if not registered.');
+      if (gst && !KS.GSTIN.test(gst)) return toast('GST number looks incorrect (15 characters). Leave it blank if not registered.');
       try {
         await Auth.updateProfile({ name, shop, gst });
         user.name = name; user.shop = shop; user.gst = gst; paintShell(); toast('Profile updated ✓'); route();

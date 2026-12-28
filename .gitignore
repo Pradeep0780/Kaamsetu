@@ -1,0 +1,17 @@
+# Local config overrides (may contain your own Supabase keys)
+assets/js/config.local.js
+
+# Dependencies / build artifacts
+node_modules/
+dist/
+build/
+coverage/
+
+# Editors / OS
+.DS_Store
+*.log
+.vscode/
+.idea/
+
+# Test caches
+.nyc_output/

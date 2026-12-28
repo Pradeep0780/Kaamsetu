@@ -1,0 +1,89 @@
+-- KAAMSETU — Supabase schema for the cloud backend.
+--
+-- Mirrors the LIVE kaamsetu project (ref tjuqkztnlyvydbhfikxe, region ap-south-1)
+-- as inspected on 2026-12-28: four tables, each with a client-generated TEXT id,
+-- a `user_id` column defaulting to auth.uid(), RLS enabled, and one ALL policy
+-- (`<table>_owner`) scoping every row to its owner (user_id = auth.uid()).
+-- Run this in the Supabase SQL editor (or `supabase db push`) to recreate an
+-- equivalent backend from scratch; every statement is idempotent. Fresh installs
+-- additionally get a FK to auth.users (cascade) and a `kind` check constraint —
+-- the live tables behave identically for everything the app sends or reads.
+--
+-- The app (assets/js/core.js) upserts rows by `id` without sending user_id;
+-- the column default auth.uid() fills it, and the WITH CHECK policy accepts
+-- only rows owned by the caller. `select('*')` is likewise RLS-scoped.
+
+-- ---------- tables ----------
+create table if not exists sales (
+  id         text primary key,
+  user_id    uuid not null default auth.uid() references auth.users(id) on delete cascade,
+  date       date not null,
+  title      text not null,
+  category   text not null default 'Sales',
+  amount     numeric not null,
+  cost       numeric not null default 0,
+  created_at timestamptz not null default now()
+);
+
+create table if not exists expenses (
+  id         text primary key,
+  user_id    uuid not null default auth.uid() references auth.users(id) on delete cascade,
+  date       date not null,
+  title      text not null,
+  category   text not null default 'Other',
+  amount     numeric not null,
+  created_at timestamptz not null default now()
+);
+
+create table if not exists investments (
+  id         text primary key,
+  user_id    uuid not null default auth.uid() references auth.users(id) on delete cascade,
+  date       date not null,
+  title      text not null,
+  category   text not null default 'Equipment',
+  amount     numeric not null,
+  created_at timestamptz not null default now()
+);
+
+create table if not exists loans (
+  id         text primary key,
+  user_id    uuid not null default auth.uid() references auth.users(id) on delete cascade,
+  kind       text not null check (kind in ('lend', 'borrow')),
+  party      text not null,
+  amount     numeric not null,
+  date       date not null,
+  due        date,
+  note       text not null default '',
+  repayments jsonb not null default '[]'::jsonb,
+  created_at timestamptz not null default now()
+);
+
+-- ---------- indexes ----------
+create index if not exists sales_user_date       on sales (user_id, date);
+create index if not exists expenses_user_date    on expenses (user_id, date);
+create index if not exists investments_user_date on investments (user_id, date);
+create index if not exists loans_user_date       on loans (user_id, date);
+
+-- ---------- row-level security: a shop only sees its own rows ----------
+do $$
+declare t text;
+begin
+  foreach t in array array['sales','expenses','investments','loans']
+  loop
+    execute format('alter table %I enable row level security;', t);
+    execute format('drop policy if exists %I on %I;', t || '_owner', t);
+    execute format('create policy %I on %I for all using (user_id = auth.uid()) with check (user_id = auth.uid());', t || '_owner', t);
+  end loop;
+end $$;
+
+-- ---------- optional: multi-device conflict safety ----------
+-- The live database does NOT have updated_at. If more than one device edits the
+-- same row, the last push silently wins. To detect conflicts properly, add:
+--
+--   alter table sales       add column if not exists updated_at timestamptz not null default now();
+--   alter table expenses    add column if not exists updated_at timestamptz not null default now();
+--   alter table investments add column if not exists updated_at timestamptz not null default now();
+--   alter table loans       add column if not exists updated_at timestamptz not null default now();
+--
+-- then reconcile against the server (e.g. WHERE id = $1 AND updated_at < my_snapshot)
+-- before deleting/overwriting (see the concurrency note in assets/js/core.js).
