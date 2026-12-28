@@ -4,7 +4,7 @@ Accounting dashboard for shopkeepers: sales, expenses, profit & loss, investment
 
 ## Pages
 - `index.html` — landing page (about us, features, how it works) with **Log in / Sign up** modal (Google or email).
-- `dashboard.html` — shopkeeper dashboard with menus: Overview, Transactions, Profit & Loss, Investments, Lending, Settings.
+- `dashboard.html` — shopkeeper dashboard with menus: Overview, Transactions, Profit & Loss, Investments, Lending, **Bill**, Settings. The Bill page makes a customer invoice (customer name, optional phone/address, goods with qty × rate, discount, totals), prints it or saves it as PDF, keeps a running bill number (INV-0001…), and posts the sale into the ledger so Profit & Loss stays accurate. The linked sale is removed if the bill is deleted.
 
 ## Run locally
 No build step. Serve the folder with any static server:
@@ -27,7 +27,7 @@ assets/js/core.js            auth (Supabase or local demo), data store, Supabase
 assets/js/landing.js         landing page: auth modal, login / sign-up / Google
 assets/js/dashboard.js       dashboard: rendering, charts, forms
 assets/img/                  brand: kaamsetu-mark.png (nav/favicon), kaamsetu-logo.png (wordmark)
-supabase/schema.sql          tables, row-level security, triggers, indexes for the cloud backend
+supabase/schema.sql          tables, row-level security, triggers, indexes for the cloud backend (+ optional `bills` table for cloud sync of invoices)
 tests/                       node:test unit + integration tests (see below)
 tests_smoke/smoke.js         headless boot check of both pages (needs jsdom)
 ```
@@ -51,6 +51,7 @@ node tests_smoke/smoke.js   # optional: headless boot of both pages (npm install
 CI (`.github/workflows/ci.yml`) runs both on every push and pull request, and verifies that every `assets/...` file referenced by the HTML actually exists.
 
 ## Notes
+- Bills: every saved bill is stored per shopkeeper in the browser and mirrored to Supabase only when the optional `bills` table exists (SQL included at the bottom of `supabase/schema.sql`). Without it, bills stay on the device while the linked sale row still syncs through `sales`.
 - Financial data is kept in browser storage (localStorage) per shopkeeper, and mirrored to Supabase when cloud mode is configured. Cloud writes only touch rows that changed since the last successful sync; a local mirror of the data is always kept on the device, so a sync failure never loses work.
 - Multi-device use: rows added on another device are never deleted by your saves, but a concurrent edit to the *same* row can be overwritten (last writer wins — the live database has no `updated_at`). To fix that, add the optional `updated_at` columns described at the bottom of `supabase/schema.sql` and reconcile against the server before overwriting.
 - Profit = (sale amount − cost price) − expenses. Investments are assets and are not counted as expenses.

@@ -40,15 +40,52 @@
       .then(() => { snapshot = next; })
       .catch(err => toast('Cloud sync failed: ' + (err.message || 'check connection') + ' — saved on this device, will retry on next edit'));
   };
+  /* ---------- bills (customer invoices) ---------- */
+  const billsKey = () => 'kaamsetu:bills:' + user.id;
+  let BILLS = [];
+  let billsCloud = cloud;            // flips to false when the `bills` table does not exist yet
+  let billsSnapshot = [];
+  const loadBillsLocal = () => { try { return JSON.parse(localStorage.getItem(billsKey())) || []; } catch (e) { return []; } };
+  const persistBills = () => {
+    try { localStorage.setItem(billsKey(), JSON.stringify(BILLS)); } catch (e) { /* storage unavailable */ }
+    if (!cloud || !billsCloud) return;
+    const prev = billsSnapshot, next = clone(BILLS);
+    queue = queue
+      .then(() => Remote.pushBills(prev, next))
+      .then(() => { billsSnapshot = next; })
+      .catch(err => {
+        if (Remote.isMissingTable(err)) billsCloud = false;
+        toast('Bill sync failed — bill saved on this device. ' + (err.message || ''));
+      });
+  };
+  if (cloud) {
+    try {
+      BILLS = await Remote.loadBills();
+      billsSnapshot = clone(BILLS);
+    } catch (err) {
+      if (Remote.isMissingTable(err)) {
+        billsCloud = false;
+        toast('Tip: create the `bills` table (see supabase/schema.sql) to sync bills across devices — bills stay on this device for now.');
+      } else {
+        toast('Could not load bills from cloud — using this device copy.');
+      }
+      BILLS = loadBillsLocal();
+      billsSnapshot = clone(BILLS);
+    }
+  } else {
+    BILLS = loadBillsLocal();
+    billsSnapshot = clone(BILLS);
+  }
+
   const view = $('#view');
   const T = today();
 
-  const TITLES = { overview: 'Overview', profit: 'Profit', loss: 'Loss', investment: 'Investment', lend: 'Lend', settings: 'Settings' };
+  const TITLES = { overview: 'Overview', profit: 'Profit', loss: 'Loss', investment: 'Investment', lend: 'Lend', bill: 'Bill', settings: 'Settings' };
   const COLORS = { profit: '#17803d', loss: '#b93a24', investment: '#2f5d9e', lend: '#e8891a' };
   const LABELS = { profit: 'Profit', loss: 'Loss', investment: 'Investment', lend: 'Lend' };
 
   /* ---------- helpers (shared, unit-tested — assets/js/lib.js) ---------- */
-  const { sum, loanOut, inM, shiftMonth, monthName, shortMonth, groupBy, change, computeStats } = KS.lib;
+  const { sum, loanOut, inM, shiftMonth, monthName, shortMonth, groupBy, change, computeStats, billTotals, nextBillNumber } = KS.lib;
   const lastSix = () => [5, 4, 3, 2, 1, 0].map(i => shiftMonth(period, -i));
   const stats = k => computeStats(D, k);
 
@@ -353,6 +390,134 @@
       </div>`;
   }
 
+  /* ---------- BILL / INVOICE ---------- */
+  let viewingBill = null;   // id of the saved bill shown as a printable sheet (null = form)
+
+  const billItemRow = (it) => {
+    it = it || { name: '', qty: 1, rate: '' };
+    const q = it.qty == null ? 1 : it.qty, r = it.rate == null ? '' : it.rate;
+    return `<tr class="bill-item-row">
+      <td><input name="item-name" placeholder="e.g. Rice 25kg" required data-mic="text" value="${esc(it.name || '')}" aria-label="Goods"></td>
+      <td style="width:72px"><input name="item-qty" type="number" min="0" step="any" value="${q}" required inputmode="decimal" aria-label="Qty"></td>
+      <td style="width:104px"><input name="item-rate" type="number" min="0" step="1" value="${r}" placeholder="₹" required inputmode="numeric" data-mic="number" aria-label="Rate"></td>
+      <td class="num item-amt" style="width:96px">${money((Number(q) || 0) * (Number(r) || 0))}</td>
+      <td style="width:42px"><button class="btn ghost sm" data-act="bill-del-item" type="button" aria-label="Remove item">✕</button></td>
+    </tr>`;
+  };
+
+  function recomputeBill() {
+    const form = $('form[data-form="bill"]');
+    if (!form) return;
+    const rows = $$('#bill-items .bill-item-row');
+    let sub = 0;
+    rows.forEach(tr => {
+      const q = Number(tr.querySelector('[name="item-qty"]').value) || 0;
+      const r = Number(tr.querySelector('[name="item-rate"]').value) || 0;
+      sub += q * r;
+      const amt = tr.querySelector('.item-amt');
+      if (amt) amt.textContent = money(q * r);
+    });
+    const disc = Math.max(0, Number(form.elements.discount.value) || 0);
+    const set = (sel, v) => { const n = $(sel); if (n) n.textContent = v; };
+    set('#bill-sub', money(sub));
+    set('#bill-disc-view', '− ' + money(disc));
+    set('#bill-total', money(Math.max(0, sub - disc)));
+  }
+
+  function renderBill() {
+    const next = nextBillNumber(BILLS);
+    const recent = BILLS.slice().sort((a, b) => String(b.createdAt || b.date).localeCompare(String(a.createdAt || a.date))).slice(0, 20);
+    return `
+      ${pageHead('Bill', 'Make a customer bill — goods, prices, total — and keep a copy', '')}
+      ${cloud && !billsCloud ? '<div class="guest-banner" role="status"><span><b>Bills are on this device only.</b> Run the SQL in supabase/schema.sql to sync them.</span></div>' : ''}
+      <div class="grid-side">
+        <div class="card">
+          <h3>New bill <span class="muted" style="font-size:13px;font-weight:600">· ${esc(next)}</span></h3>
+          <form data-form="bill">
+            <div class="grid2">
+              <div class="field"><label for="bl-date">Date</label><input id="bl-date" name="date" type="date" value="${T}"></div>
+              <div class="field"><label for="bl-note">Note <span class="muted" style="font-weight:600">(optional)</span></label><input id="bl-note" name="note" placeholder="Anything to remember" data-mic="text"></div>
+            </div>
+            <div class="field"><label for="bl-name">Customer name <span class="muted" style="font-weight:600">(optional)</span></label><input id="bl-name" name="cname" placeholder="Walk-in customer" data-mic="text" autocomplete="off"></div>
+            <div class="grid2">
+              <div class="field"><label for="bl-phone">Phone <span class="muted" style="font-weight:600">(optional)</span></label><input id="bl-phone" name="cphone" type="tel" inputmode="tel" placeholder="98765 43210" autocomplete="off"></div>
+              <div class="field"><label for="bl-addr">Address <span class="muted" style="font-weight:600">(optional)</span></label><input id="bl-addr" name="caddr" placeholder="Only if you need it" data-mic="text" autocomplete="off"></div>
+            </div>
+            <div class="table-wrap"><table class="bill-items-form">
+              <thead><tr><th>Goods</th><th>Qty</th><th>Rate (₹)</th><th class="num">Amount</th><th></th></tr></thead>
+              <tbody id="bill-items">${billItemRow()}${billItemRow()}</tbody>
+            </table></div>
+            <button class="btn ghost sm" data-act="bill-add-item" type="button" style="margin:6px 0 12px">+ Add item</button>
+            <div class="grid2">
+              <div class="field"><label for="bl-disc">Discount ₹ <span class="muted" style="font-weight:600">(optional)</span></label><input id="bl-disc" name="discount" type="number" min="0" step="1" placeholder="0" inputmode="numeric" data-mic="number"></div>
+              <div class="field"><label for="bl-cost">Total cost ₹ <span class="muted" style="font-weight:600">(optional)</span></label><input id="bl-cost" name="cost" type="number" min="0" step="1" placeholder="0 if unknown" inputmode="numeric" data-mic="number"></div>
+            </div>
+            <div class="bill-tot" style="margin:2px 0 14px auto">
+              <div><span class="muted">Subtotal</span><b id="bill-sub">₹0</b></div>
+              <div><span class="muted">Discount</span><b id="bill-disc-view">− ₹0</b></div>
+              <div class="grand"><span>Total</span><span id="bill-total">₹0</span></div>
+            </div>
+            <button class="btn full saffron" type="submit">Save bill &amp; print</button>
+          </form>
+        </div>
+        <div class="stack">
+          <div class="card"><div class="card-head"><h3>Recent bills</h3><span class="small muted">${BILLS.length} total</span></div>
+            ${recent.length ? `<div class="table-wrap"><table>
+              <thead><tr><th>Bill</th><th>Date</th><th>Customer</th><th class="num">Total</th><th></th></tr></thead>
+              <tbody>${recent.map(b => `<tr><td><b>${esc(b.number)}</b></td><td>${esc(b.date)}</td><td>${esc((b.customer && b.customer.name) || 'Walk-in')}</td><td class="num">${money(b.total)}</td><td class="num"><button class="btn ghost sm" data-act="view-bill" data-id="${b.id}">View</button></td></tr>`).join('')}</tbody></table></div>`
+            : '<div class="empty">No bills yet. The bill you save will appear here.</div>'}
+          </div>
+        </div>
+      </div>`;
+  }
+
+  function renderBillSheet(b) {
+    const c = b.customer || {};
+    const totals = billTotals(b.items, b.discount);
+    const when = (() => { try { return new Date(b.createdAt || b.date).toLocaleString(KS.lib.locale(), { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' }); } catch (e) { return b.date; } })();
+    return `
+      <div class="bill-actions no-print">
+        <button class="btn ghost sm" data-act="bill-back">← Back to bills</button>
+        <button class="btn saffron sm" data-act="bill-print">Print / Save as PDF</button>
+        <button class="btn danger sm" data-act="bill-delete" data-id="${b.id}">Delete bill</button>
+      </div>
+      <article class="bill-sheet" aria-label="Bill ${esc(b.number)}">
+        <div class="bill-head">
+          <div>
+            <div class="bill-shop">${esc(user.shop || 'My Shop')}</div>
+            <div class="bill-gst">${esc(user.name || '')}</div>
+            ${user.gst ? `<div class="bill-gst">GSTIN ${esc(user.gst)}</div>` : ''}
+          </div>
+          <div class="bill-no"><b>BILL</b><span>${esc(b.number)}</span><br><span class="small muted">${when}</span></div>
+        </div>
+        <div class="bill-meta">
+          <div class="bill-customer"><div class="small">BILL TO</div><b>${esc(c.name || 'Walk-in customer')}</b>${c.phone ? `<div class="small">${esc(c.phone)}</div>` : ''}${c.address ? `<div class="small">${esc(c.address)}</div>` : ''}</div>
+          <div class="bill-customer" style="text-align:right"><div class="small">DATE</div><b>${esc(b.date)}</b></div>
+        </div>
+        <table class="bill-items">
+          <thead><tr><th>#</th><th>Goods</th><th class="num">Qty</th><th class="num">Rate</th><th class="num">Amount</th></tr></thead>
+          <tbody>${(b.items || []).map((it, i) => `<tr><td>${i + 1}</td><td>${esc(it.name)}</td><td class="num">${Number(it.qty)}</td><td class="num">${money(it.rate)}</td><td class="num">${money((Number(it.qty) || 0) * (Number(it.rate) || 0))}</td></tr>`).join('')}</tbody>
+        </table>
+        <div class="bill-tot">
+          <div><span class="muted">Subtotal</span><span>${money(totals.subtotal)}</span></div>
+          ${totals.discount ? `<div><span class="muted">Discount</span><span>− ${money(totals.discount)}</span></div>` : ''}
+          ${b.cost ? `<div><span class="muted">Cost</span><span>${money(b.cost)}</span></div>` : ''}
+          <div class="grand"><span>Total</span><span>${money(b.total)}</span></div>
+        </div>
+        ${b.note ? `<div class="bill-customer" style="margin-top:12px"><div class="small">NOTE</div>${esc(b.note)}</div>` : ''}
+        <div class="bill-foot">Thank you for your business! · ${esc(user.shop || 'My Shop')}<br>Made with KAAMSETU</div>
+      </article>`;
+  }
+
+  function renderBillPage() {
+    if (viewingBill) {
+      const b = BILLS.find(x => x.id === viewingBill);
+      if (b) return renderBillSheet(b);
+      viewingBill = null;
+    }
+    return renderBill();
+  }
+
   /* ---------- SETTINGS ---------- */
   function renderSettings() {
     const isDemo = !KS.hasSupabase();
@@ -416,7 +581,7 @@
       <p class="small muted" style="margin-top:18px">Legal: <a href="privacy.html" target="_blank" rel="noopener" style="text-decoration:underline">Privacy Policy</a> · <a href="terms.html" target="_blank" rel="noopener" style="text-decoration:underline">Terms of Service</a></p>`;
   }
 
-  const PAGES = { overview: renderOverview, profit: renderProfit, loss: renderLoss, investment: renderInvestment, lend: renderLend, settings: renderSettings };
+  const PAGES = { overview: renderOverview, profit: renderProfit, loss: renderLoss, investment: renderInvestment, lend: renderLend, bill: renderBillPage, settings: renderSettings };
 
   /* ---------- shell ---------- */
   function paintShell() {
@@ -446,10 +611,15 @@
     document.title = TITLES[page] + ' · KAAMSETU';
     view.innerHTML = PAGES[page]();
     if (window.KAAMSETU_VOICE && window.KAAMSETU_VOICE.enhance) window.KAAMSETU_VOICE.enhance(view);
+    if (page === 'bill' && !viewingBill) recomputeBill();
     window.scrollTo({ top: 0 });
   }
 
   /* ---------- events ---------- */
+  document.addEventListener('input', e => {
+    if (e.target.closest && e.target.closest('form[data-form="bill"]')) recomputeBill();
+  });
+
   document.addEventListener('change', e => {
     if (e.target.id === 'period' && /^\d{4}-\d{2}$/.test(e.target.value)) { period = e.target.value; route(); }
     if (e.target.id === 'voice-lang') {
@@ -486,14 +656,40 @@
       save(); toast('Sample data loaded'); route();
     }
     else if (act === 'export') {
-      const blob = new Blob([JSON.stringify(D, null, 2)], { type: 'application/json' });
+      const blob = new Blob([JSON.stringify({ ...D, bills: BILLS }, null, 2)], { type: 'application/json' });
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob); a.download = 'kaamsetu-backup-' + today() + '.json'; a.click();
       setTimeout(() => URL.revokeObjectURL(a.href), 1000);
     }
     else if (act === 'reset') {
       if (!confirm('Erase ALL records? This cannot be undone.')) return;
-      D = Store.empty(); save(); toast('All records erased'); route();
+      D = Store.empty(); BILLS = []; persistBills(); save(); toast('All records erased'); route();
+    }
+    else if (act === 'bill-add-item') {
+      const tb = $('#bill-items');
+      if (!tb) return;
+      tb.insertAdjacentHTML('beforeend', billItemRow());
+      const row = tb.lastElementChild;
+      if (window.KAAMSETU_VOICE && window.KAAMSETU_VOICE.enhance) window.KAAMSETU_VOICE.enhance(row);
+      const name = row.querySelector('[name="item-name"]');
+      if (name) name.focus();
+      recomputeBill();
+    }
+    else if (act === 'bill-del-item') {
+      const tr = el.closest('tr');
+      const tb = $('#bill-items');
+      if (tr && tb && tb.children.length > 1) { tr.remove(); recomputeBill(); }
+    }
+    else if (act === 'view-bill') { viewingBill = el.dataset.id; route(); }
+    else if (act === 'bill-back') { viewingBill = null; window.scrollTo({ top: 0 }); route(); }
+    else if (act === 'bill-print') { window.print(); }
+    else if (act === 'bill-delete') {
+      const b = BILLS.find(x => x.id === el.dataset.id);
+      if (!b) return;
+      if (!confirm('Delete bill ' + b.number + ' and its sale entry?')) return;
+      BILLS = BILLS.filter(x => x.id !== b.id);
+      if (b.salesId) { D.sales = D.sales.filter(x => x.id !== b.salesId); save(); }
+      persistBills(); viewingBill = null; toast('Bill deleted'); route();
     }
     else if (act === 'logout') {
       await Auth.signOut();
@@ -540,6 +736,31 @@
       if (amt > loanOut(L)) return toast(`Amount is more than the outstanding ${money(loanOut(L))}.`);
       L.repayments.push({ date: today(), amount: amt });
       save(); toast(loanOut(L) === 0 ? 'Fully settled 🎉' : 'Repayment recorded ✓'); route();
+    }
+    else if (kind === 'bill') {
+      const rows = $$('#bill-items .bill-item-row');
+      const items = rows.map(tr => ({
+        name: tr.querySelector('[name="item-name"]').value.trim(),
+        qty: Number(tr.querySelector('[name="item-qty"]').value) || 0,
+        rate: Number(tr.querySelector('[name="item-rate"]').value) || 0
+      })).filter(it => it.name && it.qty > 0);
+      if (!items.length) return toast('Add at least one goods item with a quantity.');
+      const totals = billTotals(items, f.discount);
+      if (!(totals.total > 0)) return toast('Bill total must be more than ₹0.');
+      const cname = (f.cname || '').trim();
+      const bill = {
+        id: uid(), number: nextBillNumber(BILLS), date: f.date || today(),
+        customer: { name: cname, phone: (f.cphone || '').trim(), address: (f.caddr || '').trim() },
+        items, discount: totals.discount, cost: Number(f.cost) || 0, note: (f.note || '').trim(),
+        total: totals.total, createdAt: new Date().toISOString()
+      };
+      // Register the bill as a sale so Profit / Overview stay truthful
+      const saleId = uid();
+      D.sales.push({ id: saleId, date: bill.date, title: `Bill ${bill.number}${cname ? ' · ' + cname : ' · Walk-in'}`, category: 'Sales', amount: bill.total, cost: bill.cost });
+      bill.salesId = saleId;
+      BILLS.push(bill);
+      save(); persistBills(); viewingBill = bill.id;
+      toast('Bill saved ✓'); route();
     }
     else if (kind === 'profile') {
       const name = f.name.trim(), shop = f.shop.trim(), gst = (f.gst || '').trim().toUpperCase();

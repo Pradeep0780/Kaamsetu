@@ -87,3 +87,30 @@ end $$;
 --
 -- then reconcile against the server (e.g. WHERE id = $1 AND updated_at < my_snapshot)
 -- before deleting/overwriting (see the concurrency note in assets/js/core.js).
+
+-- ---------- bills (OPTIONAL — enables cloud sync of the Bill/Invoice feature) ----------
+-- The app works without this table: bills then stay in the browser (localStorage)
+-- while the linked sale row still syncs through `sales`. Run this once in the
+-- Supabase SQL editor to turn on full bill sync. Idempotent.
+create table if not exists bills (
+  id              text primary key,
+  user_id         uuid not null default auth.uid() references auth.users(id) on delete cascade,
+  number          text not null,
+  date            date not null,
+  sales_id        text not null default '',
+  customer_name   text not null default '',
+  customer_phone  text not null default '',
+  customer_address text not null default '',
+  items           jsonb not null default '[]'::jsonb,
+  discount        numeric not null default 0,
+  cost            numeric not null default 0,
+  note            text not null default '',
+  total           numeric not null default 0,
+  created_at      timestamptz not null default now()
+);
+
+create index if not exists bills_user_date on bills (user_id, date);
+
+alter table bills enable row level security;
+drop policy if exists bills_owner on bills;
+create policy bills_owner on bills for all using (user_id = auth.uid()) with check (user_id = auth.uid());

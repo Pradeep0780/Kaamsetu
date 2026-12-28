@@ -167,6 +167,53 @@
     "Settings · KAAMSETU": "सेटिंग्स · KAAMSETU",
     "KAAMSETU · Your shop's right hand": "KAAMSETU · आपकी दुकान का दायाँ हाथ",
 
+    // Billing page & sheet
+    "Bill": "बिल",
+    "Bill · KAAMSETU": "बिल · KAAMSETU",
+    "Make a customer bill — goods, prices, total — and keep a copy": "ग्राहक का बिल बनाइए — सामान, दाम, कुल — और कॉपी अपने पास रखिए",
+    "Bills are on this device only.": "बिल सिर्फ़ इस डिवाइस पर हैं।",
+    "Run the SQL in supabase/schema.sql to sync them.": "सिंक करने के लिए supabase/schema.sql का SQL चलिए।",
+    "New bill": "नया बिल",
+    "Customer name": "ग्राहक का नाम",
+    "Walk-in customer": "वॉक-इन ग्राहक",
+    "Walk-in": "वॉक-इन",
+    "Phone": "फ़ोन",
+    "Address": "पता",
+    "Only if you need it": "सिर्फ़ ज़रूरत हो तो",
+    "Anything to remember": "याद रखने लायक कोई बात",
+    "Goods": "सामान",
+    "Qty": "मात्रा",
+    "Rate": "दर",
+    "Rate (₹)": "दर (₹)",
+    "e.g. Rice 25kg": "जैसे: चावल 25kg",
+    "+ Add item": "+ और सामान जोड़ें",
+    "Amount": "रकम",
+    "Discount ₹": "छूट ₹",
+    "Total cost ₹": "कुल लागत ₹",
+    "0 if unknown": "पता न हो तो 0",
+    "Subtotal": "सब-टोटल",
+    "Discount": "छूट",
+    "Total": "कुल",
+    "Save bill & print": "बिल सेव करें और प्रिंट करें",
+    "Recent bills": "हाल के बिल",
+    "No bills yet. The bill you save will appear here.": "अभी कोई बिल नहीं। जो बिल सेव करेंगे, वह यहाँ दिखेगा।",
+    "View": "देखें",
+    "← Back to bills": "← बिलों पर वापस",
+    "Print / Save as PDF": "प्रिंट / PDF सेव करें",
+    "Delete bill": "बिल हटाएँ",
+    "BILL TO": "बिल — किसके नाम",
+    "DATE": "तारीख़",
+    "NOTE": "नोट",
+    "Made with KAAMSETU": "KAAMSETU से बना",
+    "Bill saved ✓": "बिल सेव हो गया ✓",
+    "Bill deleted": "बिल हटा दिया गया",
+    "Add at least one goods item with a quantity.": "कम से कम एक सामान उसकी मात्रा के साथ लिखिए।",
+    "Bill total must be more than ₹0.": "बिल का कुल ₹0 से ज़्यादा होना चाहिए।",
+    "Tip: create the `bills` table (see supabase/schema.sql) to sync bills across devices — bills stay on this device for now.":
+      "सुझाव: `bills` टेबल बनाइए (SQL supabase/schema.sql में है) — तभी बिल सभी डिवाइस पर सिंक होंगे। अभी वे सिर्फ़ इस डिवाइस पर हैं।",
+    "Could not load bills from cloud — using this device copy.": "बिल क्लाउड से नहीं आ सके — इस डिवाइस की कॉपी इस्तेमाल हो रही है।",
+    "Remove item": "सामान हटाएँ",
+
     // Dashboard shell
     "Overview": "सारांश",
     "Profit": "मुनाफ़ा",
@@ -374,7 +421,7 @@
   };
 
   /* ---------- regex rules for interpolated strings ---------- */
-  const PFX = { Profit: "मुनाफ़ा", Loss: "नुकसान", Investment: "निवेश", Lend: "उधार", Overview: "सारांश", Settings: "सेटिंग्स" };
+  const PFX = { Profit: "मुनाफ़ा", Loss: "नुकसान", Investment: "निवेश", Lend: "उधार", Overview: "सारांश", Settings: "सेटिंग्स", Bill: "बिल" };
   const RULES = [
     [/^([▲▼] \d+%) vs (.+)$/, "$1 बनाम $2"],
     [/^Same as (.+)$/, "$1 जैसा ही"],
@@ -382,6 +429,10 @@
     [/^Compared with (.+)$/, "$1 की तुलना में"],
     [/^(\d+) sales$/, "$1 बिक्री"],
     [/^(\d+) records$/, "$1 रिकॉर्ड"],
+    [/^(\d+) total$/, "कुल $1"],
+    [/^Delete bill (.+) and its sale entry\?$/, "बिल $1 और उसकी बिक्री एंट्री हटाएँ?"],
+    [/^Thank you for your business! · (.+)$/, "आपके कारोबार के लिए धन्यवाद! · $1"],
+    [/^Bill sync failed — bill saved on this device\. /, "बिल सिंक नहीं हुआ — बिल इस डिवाइस पर सेव है। "],
     [/^(\d+) assets? bought$/, "$1 संपत्तियाँ खरीदीं"],
     [/^(\d+) assets in total$/, "कुल $1 संपत्तियाँ"],
     [/^Sales (.+) minus cost price$/, "बिक्री $1, लागत घटाकर"],

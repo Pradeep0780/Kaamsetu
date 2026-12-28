@@ -65,6 +65,28 @@
     return { txt: `${up ? '▲' : '▼'} ${pct}% vs ${shortMonth(prevKey)}`, cls };
   }
 
+  // Billing helpers (pure, unit-tested).
+  // Line items: [{ name, qty, rate }] — amount is qty × rate; discount is a flat ₹ amount.
+  function billTotals(items, discount) {
+    const subtotal = (items || []).reduce((sum, it) => {
+      const q = Number(it && it.qty) || 0, r = Number(it && it.rate) || 0;
+      return sum + q * r;
+    }, 0);
+    const disc = Math.max(0, Number(discount) || 0);
+    return { subtotal, discount: disc, total: Math.max(0, subtotal - disc) };
+  }
+
+  // Next invoice number from existing bills: INV-0001, INV-0002, … (max suffix + 1)
+  function nextBillNumber(bills, prefix) {
+    prefix = prefix || 'INV-';
+    let max = 0;
+    (bills || []).forEach(b => {
+      const m = /(\d+)$/.exec(String((b && b.number) || ''));
+      if (m) max = Math.max(max, parseInt(m[1], 10) || 0);
+    });
+    return prefix + String(max + 1).padStart(4, '0');
+  }
+
   // Diff two id-keyed arrays via a serializer. Returns { changed, removed }:
   // changed = rows to upsert (new or edited), removed = ids gone from `after`.
   function diffById(serialize, beforeArr, afterArr) {
@@ -130,5 +152,5 @@
     return Array.from(H).map(x => (x >>> 0).toString(16).padStart(8, '0')).join('');
   }
 
-  return { esc, money, sum, loanOut, inM, shiftMonth, monthName, shortMonth, groupBy, computeStats, change, diffById, sha256, locale };
+  return { esc, money, sum, loanOut, inM, shiftMonth, monthName, shortMonth, groupBy, computeStats, change, diffById, sha256, locale, billTotals, nextBillNumber };
 });

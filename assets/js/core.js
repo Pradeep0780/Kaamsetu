@@ -187,6 +187,25 @@
     }
   };
 
+  /* ---------- Bills (feature-detected: needs the `bills` table — see supabase/schema.sql) ----------
+     Until that table is created the app runs bills from the browser store; nothing breaks. */
+  const BILL_FROM = r => ({
+    id: r.id, number: r.number, date: r.date, salesId: r.sales_id || r.salesId || '',
+    customer: { name: r.customer_name || '', phone: r.customer_phone || '', address: r.customer_address || '' },
+    items: (Array.isArray(r.items) ? r.items : []).map(it => ({ name: it.name || '', qty: num(it.qty), rate: num(it.rate) })),
+    discount: num(r.discount), cost: num(r.cost), note: r.note || '',
+    total: num(r.total), createdAt: r.created_at || ''
+  });
+  const BILL_TO = b => ({
+    id: b.id, number: b.number, date: b.date, sales_id: b.salesId || '',
+    customer_name: (b.customer && b.customer.name) || '',
+    customer_phone: (b.customer && b.customer.phone) || '',
+    customer_address: (b.customer && b.customer.address) || '',
+    items: (b.items || []).map(it => ({ name: it.name || '', qty: num(it.qty), rate: num(it.rate) })),
+    discount: num(b.discount), cost: num(b.cost), note: b.note || '',
+    total: num(b.total)
+  });
+
   const Remote = {
     async load() {
       const out = {};
@@ -206,6 +225,24 @@
     // added on another device are never removed. However, a concurrent edit to the same row by
     // another device can be clobbered on the next save. For multi-device safety, add an
     // `updated_at` column and reconcile against the server's current rows (see supabase/schema.sql).
+    async loadBills() {
+      const { data, error } = await sb().from('bills').select('*').order('date', { ascending: true });
+      if (error) throw error;
+      return (data || []).map(BILL_FROM);
+    },
+    async pushBills(prev, next) {
+      const c = sb();
+      const ser = x => JSON.stringify(BILL_TO(x));
+      const { changed, removed } = L.diffById(ser, prev || [], next || []);
+      const rows = changed.map(BILL_TO);
+      if (rows.length) { const { error } = await c.from('bills').upsert(rows); if (error) throw error; }
+      if (removed.length) { const { error } = await c.from('bills').delete().in('id', removed); if (error) throw error; }
+    },
+    // True when the error smells like "table does not exist yet" — bills then stay browser-local.
+    isMissingTable(err) {
+      const msg = String((err && (err.message || err.code || err)) || '');
+      return /42P01|does not exist|relation .* bills/i.test(msg);
+    },
     async push(prev, next) {
       const c = sb();
       for (const t of Object.keys(TABLES)) {

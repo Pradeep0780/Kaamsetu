@@ -46,6 +46,12 @@ function loadPage(htmlFile, { seed } = {}) {
           investments: [{ id: 'i1', date: '2026-12-12', title: 'Rack', category: 'Furniture', amount: 2000 }],
           loans: [{ id: 'l1', kind: 'lend', party: 'Ramesh', amount: 3000, date: '2026-12-05', due: '', note: '', repayments: [{ date: '2026-12-08', amount: 1000 }] }],
         }));
+        w.localStorage.setItem('kaamsetu:bills:guest-test', JSON.stringify([
+          { id: 'b1', number: 'INV-0001', date: '2026-12-10', salesId: 's1',
+            customer: { name: 'Ramesh Kumar', phone: '9876543210', address: 'Motihari' },
+            items: [{ name: 'Rice 25kg', qty: 2, rate: 800 }, { name: 'Sugar 5kg', qty: 1, rate: 250 }],
+            discount: 100, cost: 3000, note: '', total: 1750, createdAt: '2026-12-10T10:00:00.000Z' },
+        ]));
       },
     });
     window.eval(read('assets/js/dashboard.js'));
@@ -56,6 +62,21 @@ function loadPage(htmlFile, { seed } = {}) {
       ['revenue figure from seeded sale', html.length > 200],
       ['no fatal JS error banner', !/Could not load/i.test(window.document.body.textContent)],
     ];
+    /* bill view: seeded bill renders, form shows, printable sheet works */
+    window.eval("location.hash = 'bill'");
+    await new Promise(r => setTimeout(r, 100));
+    const billText = window.document.body.textContent;
+    checks.push(['bill view renders form & seeded bill', /New bill/.test(billText) && /INV-0001/.test(billText)]);
+    checks.push(['bill nav link present', !!window.document.querySelector('.side-link[data-page="bill"]')]);
+    const viewBtn = window.document.querySelector('[data-act="view-bill"]');
+    if (viewBtn) {
+      viewBtn.click();
+      await new Promise(r => setTimeout(r, 100));
+      const sheetText = window.document.body.textContent;
+      checks.push(['bill sheet renders totals', /BILL TO/.test(sheetText) && /Ramesh Kumar/.test(sheetText) && /1,?750/.test(sheetText)]);
+    } else {
+      checks.push(['bill sheet renders totals', false]);
+    }
     for (const [name, pass] of checks) {
       console.log(`dashboard: ${name}: ${pass ? 'OK' : 'FAIL'}`);
       if (!pass) process.exitCode = 1;

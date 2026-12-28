@@ -151,3 +151,27 @@ test('diffById: fully empty snapshots produce no work', () => {
   assert.deepEqual(L.diffById(ser, [{ id: 'a', v: 1 }], []), { changed: [], removed: ['a'] });
   assert.deepEqual(L.diffById(ser, [], [{ id: 'a', v: 1 }]).changed.length, 1);
 });
+
+/* ---------- billTotals: invoice math ---------- */
+test('billTotals computes subtotal, flat discount and clamped total', () => {
+  const items = [
+    { name: 'Rice 25kg', qty: 2, rate: 800 },
+    { name: 'Sugar 5kg', qty: 1, rate: 250 },
+    { name: 'Bad line', qty: 0, rate: 999 }          // qty 0 counts as 0
+  ];
+  assert.deepEqual(L.billTotals(items, 100), { subtotal: 1850, discount: 100, total: 1750 });
+  assert.deepEqual(L.billTotals(items, 0), { subtotal: 1850, discount: 0, total: 1850 });
+  assert.deepEqual(L.billTotals(items, '5000'), { subtotal: 1850, discount: 5000, total: 0 });  // discount clamped
+  assert.deepEqual(L.billTotals([], 10), { subtotal: 0, discount: 10, total: 0 });
+  assert.deepEqual(L.billTotals(null, null), { subtotal: 0, discount: 0, total: 0 });
+  assert.deepEqual(L.billTotals([{ name: 'x', qty: '2', rate: '150.50' }], 0).subtotal, 301);    // string qty/rate coerced
+});
+
+/* ---------- nextBillNumber: sequential INV-#### ---------- */
+test('nextBillNumber pads and increments the max suffix', () => {
+  assert.equal(L.nextBillNumber([]), 'INV-0001');
+  assert.equal(L.nextBillNumber(null), 'INV-0001');
+  assert.equal(L.nextBillNumber([{ number: 'INV-0007' }]), 'INV-0008');
+  assert.equal(L.nextBillNumber([{ number: 'INV-0007' }, { number: 'INV-0003' }, { number: 'garbage' }]), 'INV-0008');
+  assert.equal(L.nextBillNumber([{ number: 'INV-1042' }], 'SK-'), 'SK-1043');
+});

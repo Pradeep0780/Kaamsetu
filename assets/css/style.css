@@ -69,6 +69,40 @@ label{display:block;font-size:12.5px;font-weight:700;color:var(--ink-2);margin-b
 .inline-form{display:flex;gap:6px;align-items:center}
 .inline-form input{padding:7px 11px;width:118px;border-radius:999px}
 
+/* ---------- bill / printable invoice ---------- */
+.bill-sheet{background:#fff;border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:30px;max-width:760px;margin:0 auto}
+.bill-head{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;border-bottom:2px solid var(--forest);padding-bottom:16px;margin-bottom:18px}
+.bill-shop{font-family:var(--font-display);font-size:24px;font-weight:800;color:var(--forest)}
+.bill-gst{font-size:12px;color:var(--muted);margin-top:2px}
+.bill-no{text-align:right}
+.bill-no b{display:block;font-size:18px}
+.bill-meta{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:16px}
+.bill-customer{background:var(--cream);border-radius:var(--radius-sm);padding:12px 14px}
+.bill-customer .small{color:var(--muted)}
+.bill-items{width:100%;border-collapse:collapse;margin-bottom:16px}
+.bill-items th{text-align:left;font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);border-bottom:2px solid var(--line);padding:8px 10px}
+.bill-items td{padding:9px 10px;border-bottom:1px solid var(--line-2)}
+.bill-items .num{text-align:right}
+.bill-items th.num{text-align:right}
+.bill-tot{margin-left:auto;max-width:280px}
+.bill-tot div{display:flex;justify-content:space-between;padding:5px 2px}
+.bill-tot .grand{border-top:2px solid var(--forest);margin-top:6px;padding-top:10px;font-size:19px;font-weight:800;color:var(--forest)}
+.bill-foot{border-top:1px solid var(--line-2);margin-top:18px;padding-top:12px;font-size:12px;color:var(--muted);text-align:center}
+.bill-items-form td{padding:4px}
+.bill-items-form input{padding:8px 10px;border-radius:10px}
+.bill-strike{border:none;border-top:1px dashed var(--line);margin:14px 0}
+.qty-rate{display:flex;gap:6px}
+.bill-actions{display:flex;gap:10px;flex-wrap:wrap;margin:16px auto 0;max-width:760px}
+@page{margin:14mm}
+@media print{
+  body *{visibility:hidden}
+  .bill-sheet,.bill-sheet *{visibility:visible}
+  .bill-sheet{position:fixed;inset:0;margin:0;max-width:none;border:none;border-radius:0;box-shadow:none;padding:8px}
+  .no-print,.no-print *{display:none !important;visibility:hidden !important}
+  .bill-items th{color:#333}
+}
+@media (max-width:640px){.bill-head{flex-direction:column}.bill-meta{grid-template-columns:1fr}.bill-no{text-align:left}}
+
 /* ---------- cards & badges ---------- */
 .card{background:var(--paper);border-radius:var(--radius);padding:24px;border:1px solid var(--line);box-shadow:var(--shadow)}
 .card h3{font-size:19px;margin-bottom:14px}
