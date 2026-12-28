@@ -1,0 +1,499 @@
+/* KAAMSETU — whole-site language switcher (English ⇄ हिन्दी).
+   UMD: the pure translation lookup is exported for Node unit tests; the DOM
+   glue only runs in browsers. Strategy: walk every visible text node and
+   translate exact matches from the dictionary, plus a few regex rules for
+   interpolated strings ("Compared with December"). A MutationObserver keeps
+   JS-rendered views in sync after every re-render. English is the source
+   language — in English mode nothing is rewritten. */
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory();
+  else root.KAAMSETU_I18N = factory();
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+
+  /* ---------- dictionary: exact English phrase → Hindi ---------- */
+  const HI = {
+    // Brand & shared
+    // Landing · nav & hero
+    "Log in": "लॉग इन",
+    "Sign up free": "मुफ़्त साइन अप",
+    "Go to dashboard": "डैशबोर्ड पर जाएँ",
+    "About us": "हमारे बारे में",
+    "What we do": "हम क्या करते हैं",
+    "How it works": "यह कैसे काम करता है",
+    "Built only for shop owners in India": "सिर्फ़ भारत के दुकानदारों के लिए बना",
+    "Your shop's": "आपकी दुकान का",
+    "right hand": "दायाँ हाथ",
+    "for every rupee.": ", हर रुपये के लिए।",
+    "KAAMSETU is the accountant that sits beside you at the counter. Log shop sales and expenses, see whether your shop is in profit or loss, and keep honest records of credit you give to customers and credit you take from suppliers.":
+      "KAAMSETU वह मुनीम है जो काउंटर पर आपके साथ बैठा है। दुकान की बिक्री और खर्च लिखें, जानें कि दुकान मुनाफ़े में है या नुकसान में, और ग्राहकों को दिए गए व सप्लायर से लिए गए उधार का पूरा हिसाब रखें।",
+    "Start free →": "मुफ़्त शुरू करें →",
+    "I already have an account": "मेरा खाता पहले से है",
+    "Try as guest": "मेहमान के रूप में आज़माएँ",
+    "No accounting degree needed": "अकाउंटिंग की डिग्री ज़रूरी नहीं",
+    "Google or email sign-in": "Google या ईमेल से साइन इन",
+    "Works on any phone": "किसी भी फ़ोन पर काम करता है",
+
+    // Landing · demo ledger aside
+    "Net position · this month": "इस महीने की कुल स्थिति",
+    "profit": "मुनाफ़ा",
+    "Atta 10kg · 12 sold": "आटा 10kg · 12 बिका",
+    "Electricity bill": "बिजली का बिल",
+    "Display rack (investment)": "डिस्प्ले रैक (निवेश)",
+    "Mohan Kirana · credit repaid": "मोहन किराना · उधार चुकाया",
+    "Parle Agro · due in 4 days": "पार्ले एग्रो · 4 दिन में देय",
+    "Advice": "सलाह",
+
+    // Landing · numbers band
+    "Core modules in one dashboard": "एक डैशबोर्ड में मुख्य मॉड्यूल",
+    "Sign-in ways: Google or email": "साइन-इन के तरीके: Google या ईमेल",
+    "Months of shop profit history": "महीनों का मुनाफ़ा-नुकसान इतिहास",
+    "Cost to start, every shopkeeper": "शुरू करने की लागत, हर दुकानदार के लिए",
+
+    // Landing · modules section
+    "Everything your accountant would ask for, in one place.": "वह सब जो आपके मुनीम को चाहिए — एक ही जगह।",
+    "No spreadsheets, no jargon. Just the numbers you need to run the shop well.": "कोई स्प्रेडशीट नहीं, कोई घुमावदार भाषा नहीं। बस वे नंबर जो दुकान बढ़िया चलाने के लिए चाहिए।",
+    "Sales & transactions": "बिक्री और लेनदेन",
+    "Record each sale with its cost price. Revenue, margin and per-item profit are worked out for you.":
+      "हर बिक्री लागत मूल्य सहित लिखें। बिक्री, मार्जिन और हर आइटम का मुनाफ़ा अपने आप निकलता है।",
+    "Profit & loss": "मुनाफ़ा और नुकसान",
+    "Monthly and all-time statements show gross profit, expenses and net profit or loss in one glance.":
+      "महीनेवार और अब तक के हिसाब में सकल मुनाफ़ा, खर्च और शुद्ध मुनाफ़ा/नुकसान एक नज़र में।",
+    "Expense control": "खर्च का हिसाब",
+    "Shop rent, staff salary, electricity and delivery costs are grouped by category, with your biggest cost called out.":
+      "किराया, वेतन, बिजली और डिलीवरी खर्च श्रेणी के हिसाब से बंटे हैं — सबसे बड़ा खर्च अलग से बताया जाता है।",
+    "Investment tracker": "निवेश ट्रैकर",
+    "See how much your shop has put into coolers, racks and equipment, kept apart from day-to-day costs.":
+      "देखें कि दुकान ने कूलर, रैक और उपकरण में कितना लगाया है — रोज़ के खर्च से बिल्कुल अलग।",
+    "Credit & loans": "उधार और हिसाब",
+    "Know which customers owe your shop and which suppliers you owe, with due dates, part payments and overdue alerts.":
+      "जानें कि कौन से ग्राहक दुकान के पैसे दबाते हैं और दुकान किन सप्लायर की देनदार है — देय तारीख, किश्तों और बकाया अलर्ट के साथ।",
+    "Private shop account": "निजी दुकान खाता",
+    "Each shop gets its own secure dashboard, signed in with Google or email and password.":
+      "हर दुकान को अपना सुरक्षित डैशबोर्ड मिलता है — Google या ईमेल से साइन इन।",
+
+    // Landing · how it works
+    "From sign-up to your first profit report in three steps.": "साइन-अप से पहली मुनाफ़ा रिपोर्ट तक — तीन कदम।",
+    "Open your shop account": "अपनी दुकान का खाता खोलें",
+    "Sign up with Google or email and tell us your shop name. Done in under a minute.":
+      "Google या ईमेल से साइन अप करें और दुकान का नाम बताएँ। एक मिनट से भी कम में हो जाएगा।",
+    "Note the day's business": "दिन का कारोबार लिखें",
+    "Add sales, expenses, investments and loans from the dashboard as you go.":
+      "डैशबोर्ड में बिक्री, खर्च, निवेश और उधार — जैसे-जैसे होता जाए, लिखते जाइए।",
+    "Read the story in numbers": "नंबरों में कहानी पढ़ें",
+    "See whether you made or lost money, and get plain-language advice on what to do next.":
+      "देखें मुनाफ़ा हुआ या नुकसान — और आगे क्या करना है, उसकी सीधी सलाह पाएँ।",
+
+    // Landing · about
+    "We build the bridge between your counter and clear money decisions.": "हम काउंटर और पैसों के साफ़ फ़ैसलों के बीच सेतु बनाते हैं।",
+    "KAAMSETU means": "KAAMSETU का मतलब है",
+    "the bridge to work": "काम तक का पुल",
+    "We built it only for shops: kirana stores, medical shops, general stores and wholesalers who work hard every day but rarely find time for bookkeeping.":
+      "इसे सिर्फ़ दुकानों के लिए बनाया है: किराना, मेडिकल, जनरल स्टोर और थोक व्यापारी — जो दिन भर मेहनत करते हैं पर हिसाब-किताब का समय नहीं निकाल पाते।",
+    "A shop owner should not need a finance degree to know whether the month was good. We do the accounting quietly in the background, so you can focus on your customers.":
+      "दुकानदार को यह जानने के लिए फ़ाइनेंस की डिग्री नहीं चाहिए कि महीना कैसा रहा। हम हिसाब चुपचाप पीछे-पीछे करते हैं, ताकि आप ग्राहकों पर ध्यान दें।",
+    "Created by": "निर्माता:",
+    ", from": ", स्थित",
+    "Our mission": "हमारा मिशन",
+    "Make professional-grade accounting simple, fast and free for small shops.":
+      "छोटी दुकानों के लिए प्रोफ़ेशनल हिसाब-किताब को सरल, तेज़ और मुफ़्त बनाना।",
+    "Our vision": "हमारा दृष्टिकोण",
+    "Every shopkeeper in India runs the business with confidence, backed by real numbers.":
+      "भारत का हर दुकानदार आत्मविश्वास से धंधा चलाए — सच्चे नंबरों के भरोसे।",
+    "Our promise": "हमारा वादा",
+    "Plain language, big actions and your data kept private to your shop.":
+      "सरल भाषा, बड़े कदम, और आपका डेटा सिर्फ़ आपकी दुकान का।",
+
+    // Landing · CTA band & footer
+    "Ready to know your real profit?": "अपना असली मुनाफ़ा जानने को तैयार हैं?",
+    "Open your shop's dashboard today. It takes less than a minute.": "आज ही अपनी दुकान का डैशबोर्ड खोलिए। एक मिनट से भी कम लगेगा।",
+    "Create my free account →": "मेरा मुफ़्त खाता बनाएँ →",
+    "Your shop's right hand · Created by Pradeep Kumar · Bhelwa Chhatuani, Motihari, Bihar, India":
+      "आपकी दुकान का दायाँ हाथ · निर्माता: Pradeep Kumar · Bhelwa Chhatuani, Motihari, Bihar, India",
+    "© 2026 KAAMSETU. All rights reserved.": "© 2026 KAAMSETU। सर्वाधिकार सुरक्षित।",
+    "Privacy Policy": "गोपनीयता नीति",
+    "Terms of Service": "सेवा की शर्तें",
+
+    // Auth modal
+    "Welcome back": "वापसी पर स्वागत है",
+    "Create your shop account": "अपनी दुकान का खाता बनाएँ",
+    "Log in to manage your shop.": "दुकान संभालने के लिए लॉग इन करें।",
+    "Start tracking your shop in about 2 minutes.": "लगभग 2 मिनट में दुकान का हिसाब शुरू करें।",
+    "Sign up": "साइन अप",
+    "Continue with Google": "Google से जारी रखें",
+    "Try as guest (test account)": "मेहमान के रूप में आज़माएँ (टेस्ट खाता)",
+    "or with email": "या ईमेल से",
+    "Email": "ईमेल",
+    "Password": "पासवर्ड",
+    "Your password": "आपका पासवर्ड",
+    "Log in to dashboard": "डैशबोर्ड में लॉग इन करें",
+    "Shop name": "दुकान का नाम",
+    "Your name": "आपका नाम",
+    "GST number": "GST नंबर",
+    "(optional)": "(वैकल्पिक)",
+    "Leave blank if not registered": "रजिस्टर्ड न हों तो खाली छोड़ें",
+    "Min. 6 characters": "कम से कम 6 अक्षर",
+    "Repeat password": "पासवर्ड दोबारा लिखें",
+    "Create shop account": "दुकान का खाता बनाएँ",
+    "By creating an account you agree to our": "खाता बनाकर आप हमारी",
+    "and": "और",
+    "Privacy Policy.": "गोपनीयता नीति से सहमत होते हैं।",
+    "Demo mode: accounts are saved in this browser. Add Supabase keys in assets/js/config.js for real Google sign-in.":
+      "डेमो मोड: खाते सिर्फ़ इस ब्राउज़र में सेव होते हैं। असली Google साइन-इन के लिए config.js में Supabase keys जोड़ें।",
+
+    // Auth errors & toasts (core.js / landing.js / dashboard.js)
+    "Enter a valid email address.": "कृपया सही ईमेल पता लिखें।",
+    "Password must be at least 6 characters.": "पासवर्ड कम से कम 6 अक्षरों का होना चाहिए।",
+    "Please enter the shopkeeper name.": "कृपया दुकानदार का नाम लिखें।",
+    "Please enter the shop name.": "कृपया दुकान का नाम लिखें।",
+    "GST number looks invalid (e.g. 22AAAAA0000A1Z5).": "GST नंबर सही नहीं लग रहा (जैसे 22AAAAA0000A1Z5)।",
+    "An account with this email already exists. Please log in.": "इस ईमेल से खाता पहले से बना है। कृपया लॉग इन करें।",
+    "Email or password is incorrect.": "ईमेल या पासवर्ड गलत है।",
+    "Welcome back!": "वापसी पर स्वागत है!",
+    "Signed in with Google (demo account)": "Google से साइन इन हो गया (डेमो खाता)",
+    "Account created. Welcome to KAAMSETU!": "खाता बन गया। KAAMSETU में आपका स्वागत है!",
+    "Account created! Check your email to confirm, then log in.": "खाता बन गया! पुष्टि के लिए ईमेल खोलिए, फिर लॉग इन करिए।",
+    "Test account ready. Sample data loaded.": "टेस्ट खाता तैयार है। नमूना डेटा लोड हो गया।",
+    "Something went wrong. Please try again.": "कुछ गड़बड़ हुई। कृपया फिर कोशिश करें।",
+    "Please wait…": "कृपया प्रतीक्षा करें…",
+    "Please enter your email and password.": "कृपया ईमेल और पासवर्ड लिखें।",
+    "The two passwords do not match.": "दोनों पासवर्ड मेल नहीं खाते।",
+
+    "Overview · KAAMSETU": "सारांश · KAAMSETU",
+    "Profit · KAAMSETU": "मुनाफ़ा · KAAMSETU",
+    "Loss · KAAMSETU": "नुकसान · KAAMSETU",
+    "Investment · KAAMSETU": "निवेश · KAAMSETU",
+    "Lend · KAAMSETU": "उधार · KAAMSETU",
+    "Settings · KAAMSETU": "सेटिंग्स · KAAMSETU",
+    "KAAMSETU · Your shop's right hand": "KAAMSETU · आपकी दुकान का दायाँ हाथ",
+
+    // Dashboard shell
+    "Overview": "सारांश",
+    "Profit": "मुनाफ़ा",
+    "Loss": "नुकसान",
+    "Investment": "निवेश",
+    "Lend": "उधार",
+    "Settings": "सेटिंग्स",
+    "Invest": "निवेश",
+    "Shopkeeper": "दुकानदार",
+    "My Shop": "मेरी दुकान",
+    "Sign out": "साइन आउट",
+
+    // Overview
+    "This month at a glance": "इस महीने एक नज़र में",
+    "Compare · last 6 months": "तुलना · पिछले 6 महीने",
+    "Profit · last 6 months": "मुनाफ़ा · पिछले 6 महीने",
+    "Loss · last 6 months": "नुकसान · पिछले 6 महीने",
+    "Investment · last 6 months": "निवेश · पिछले 6 महीने",
+    "Lent to customers · last 6 months": "ग्राहकों को दिया उधार · पिछले 6 महीने",
+    "Month-by-month comparison": "महीने-दर-महीने तुलना",
+    "Current month highlighted": "चालू महीना हाइलाइट है",
+    "Month": "महीना",
+    "Net": "शुद्ध",
+
+    // Profit
+    "Sales minus cost price, month by month": "लागत मूल्य घटाकर, महीने-दर-महीने",
+    "Profit this month": "इस महीने का मुनाफ़ा",
+    "Revenue": "कुल बिक्री",
+    "Total sales value": "कुल बिक्री मूल्य",
+    "Profit margin": "मुनाफ़ा मार्जिन",
+    "Compared:": "तुलना:",
+    "Item": "आइटम",
+    "Sale": "बिक्री",
+    "Cost": "लागत",
+    "No sales this month. Add one on the left.": "इस महीने कोई बिक्री नहीं। बाईं ओर से पहली बिक्री जोड़ें।",
+
+    // Loss
+    "Expenses and costs that reduce your profit": "वे खर्च जो मुनाफ़े को घटाते हैं",
+    "Loss this month": "इस महीने का नुकसान",
+    "Net after expenses": "खर्च के बाद शुद्ध",
+    "Net loss this month": "इस महीने शुद्ध नुकसान",
+    "Net profit this month": "इस महीने शुद्ध मुनाफ़ा",
+    "Biggest cost": "सबसे बड़ा खर्च",
+    "No expenses yet": "अभी कोई खर्च नहीं",
+    "Expense entries": "खर्च की एंट्रीज़",
+    "Expense": "खर्च",
+    "No expenses this month.": "इस महीने कोई खर्च नहीं।",
+
+    // Investment
+    "Money your shop puts into equipment and assets": "उपकरण और संपत्ति में दुकान का लगाया हुआ पैसा",
+    "Invested this month": "इस महीने का निवेश",
+    "Total invested": "कुल निवेश",
+    "Largest asset type": "सबसे बड़ी संपत्ति-श्रेणी",
+    "All time": "अब तक",
+    "Asset": "संपत्ति",
+    "Type": "प्रकार",
+    "No investments this month.": "इस महीने कोई निवेश नहीं।",
+
+    // Lend
+    "Credit you give customers, and credit your suppliers give you": "ग्राहकों को दिया उधार, और सप्लायर से लिया उधार",
+    "Lent this month": "इस महीने दिया उधार",
+    "Customers owe": "ग्राहकों पर उधार",
+    "Supplier credit": "सप्लायर का उधार",
+    "Yet to be paid": "अभी देना बाकी है",
+    "Overdue": "देर हो चुका",
+    "Customer payments past due": "ग्राहकों के लेट भुगतान",
+    "Customer credit": "ग्राहक उधार",
+    "Supplier credit & loans": "सप्लायर का उधार और कर्ज़",
+    "Customer": "ग्राहक",
+    "Supplier": "सप्लायर",
+    "Date": "तारीख",
+    "Due": "देय",
+    "Amount (₹)": "रकम (₹)",
+    "Outstanding": "बकाया",
+    "Status": "स्थिति",
+    "Record repayment": "किश्त लिखें",
+    "Settled": "चुकता",
+    "Pending": "बाकी",
+    "Customer owes me": "ग्राहक का मुझ पर उधार",
+    "I owe supplier": "मुझे सप्लायर को देना है",
+    "No records yet.": "अभी कोई रिकॉर्ड नहीं।",
+
+    // Shared form fields & buttons
+    "Item / description": "आइटम / विवरण",
+    "Sale amount (₹)": "बिक्री रकम (₹)",
+    "Cost price (₹)": "लागत मूल्य (₹)",
+    "Category": "श्रेणी",
+    "Groceries, Dairy…": "किराना, डेयरी…",
+    "e.g. Electricity bill": "जैसे: बिजली का बिल",
+    "Asset / description": "संपत्ति / विवरण",
+    "e.g. Visi cooler": "जैसे: विज़ी कूलर",
+    "Customer or supplier name": "ग्राहक या सप्लायर का नाम",
+    "Name or firm": "नाम या फ़र्म",
+    "Due date": "देय तारीख",
+    "Note": "नोट",
+    "Optional": "वैकल्पिक",
+    "Save sale": "बिक्री सेव करें",
+    "Save expense": "खर्च सेव करें",
+    "Save investment": "निवेश सेव करें",
+    "Save credit record": "उधार रिकॉर्ड सेव करें",
+    "Record": "दर्ज करें",
+    "Delete": "हटाएँ",
+    "Save profile": "प्रोफ़ाइल सेव करें",
+    "Rent": "किराया",
+    "Salary": "वेतन",
+    "Utilities": "बिजली-पानी",
+    "Transport": "परिवहन",
+    "Packaging": "पैकेजिंग",
+    "Repairs": "मरम्मत",
+    "Other": "अन्य",
+    "Equipment": "उपकरण",
+    "Furniture": "फर्नीचर",
+    "Vehicle": "वाहन",
+    "Stock / inventory": "स्टॉक / सामान",
+    "Renovation": "नवीनीकरण",
+
+    // Forms actions & toasts
+    "Add sale": "बिक्री जोड़ें",
+    "Add expense": "खर्च जोड़ें",
+    "Add investment": "निवेश जोड़ें",
+    "Add credit record": "उधार रिकॉर्ड जोड़ें",
+    "Sale saved ✓": "बिक्री सेव हो गई ✓",
+    "Expense saved ✓": "खर्च सेव हो गया ✓",
+    "Investment saved ✓": "निवेश सेव हो गया ✓",
+    "Credit record saved ✓": "उधार रिकॉर्ड सेव हो गया ✓",
+    "Repayment recorded ✓": "किश्त दर्ज हो गई ✓",
+    "Fully settled 🎉": "पूरा हिसाब बराबर 🎉",
+    "Entry deleted": "एंट्री हटा दी गई",
+    "Credit record deleted": "उधार रिकॉर्ड हटा दिया गया",
+    "Sample data loaded": "नमूना डेटा लोड हो गया",
+    "All records erased": "सभी रिकॉर्ड मिटा दिए गए",
+    "Profile updated ✓": "प्रोफ़ाइल अपडेट हो गई ✓",
+    "Enter an item and a valid sale amount.": "आइटम और सही बिक्री रकम लिखिए।",
+    "Cost price is higher than the sale amount, so this sale is at a loss. Save anyway?":
+      "लागत मूल्य बिक्री से ज़्यादा है — यह बिक्री नुकसान में है। फिर भी सेव करें?",
+    "Enter an expense and a valid amount.": "खर्च और सही रकम लिखिए।",
+    "Enter a description and a valid amount.": "विवरण और सही रकम लिखिए।",
+    "Enter a customer or supplier name and a valid amount.": "ग्राहक या सप्लायर का नाम और सही रकम लिखिए।",
+    "Enter a valid amount.": "सही रकम लिखिए।",
+    "Name and shop name are required.": "नाम और दुकान का नाम ज़रूरी है।",
+    "GST number looks incorrect (15 characters). Leave it blank if not registered.":
+      "GST नंबर सही नहीं लग रहा (15 अक्षर)। रजिस्टर्ड न हों तो खाली छोड़ें।",
+    "Could not update profile.": "प्रोफ़ाइल अपडेट नहीं हो सकी।",
+    "Delete this entry?": "यह एंट्री हटाएँ?",
+    "Delete this credit record?": "यह उधार रिकॉर्ड हटाएँ?",
+    "Add sample data to your books?": "खाते में नमूना डेटा जोड़ें?",
+    "Erase ALL records? This cannot be undone.": "पूरा डेटा मिटाएँ? यह वापस नहीं आएगा।",
+
+    // Settings
+    "Manage your shop profile and data": "अपनी दुकान की प्रोफ़ाइल और डेटा संभालिए",
+    "Shop profile": "दुकान की प्रोफ़ाइल",
+    "Owner name": "मालिक का नाम",
+    "Sign-in email": "साइन-इन ईमेल",
+    "Sign-in method": "साइन-इन का तरीका",
+    "Email & password": "ईमेल और पासवर्ड",
+    "Guest (test account)": "मेहमान (टेस्ट खाता)",
+    "Demo mode: data is stored in this browser only.": "डेमो मोड: डेटा सिर्फ़ इस ब्राउज़र में रहता है।",
+    "Data": "डेटा",
+    "Load sample data": "नमूना डेटा लोड करें",
+    "Adds 6 months of demo sales, expenses, investments and credit.": "6 महीने की डेमो बिक्री, खर्च, निवेश और उधार जोड़ता है।",
+    "Export backup": "बैकअप एक्सपोर्ट करें",
+    "Download all your records as a JSON file.": "सभी रिकॉर्ड JSON फ़ाइल में डाउनलोड करें।",
+    "Load": "लोड करें",
+    "Export": "एक्सपोर्ट",
+    "Danger zone": "ख़तरे का क्षेत्र",
+    "Erase all records": "सभी रिकॉर्ड मिटाएँ",
+    "Deletes every sale, expense, investment and credit record.": "हर बिक्री, खर्च, निवेश और उधार रिकॉर्ड मिट जाएगा।",
+    "Erase data": "डेटा मिटाएँ",
+    "Legal:": "कानूनी:",
+
+    // Voice input card
+    "Voice input": "वॉइस इनपुट",
+    "Tap the mic icon on any field to dictate. Say amounts in digits or words — “paanch sau” and “five hundred” both work.":
+      "किसी भी फ़ील्ड पर माइक आइकन दबाकर बोलिए। रकम अंकों या शब्दों में — “पाँच सौ” और “500” दोनों चलते हैं।",
+    "Dictation language": "डिक्टेशन भाषा",
+    "Voice input isn’t supported by this browser — just type as usual. (It works in Chrome and Edge, including on Android.)":
+      "इस ब्राउज़र में वॉइस इनपुट समर्थित नहीं है — बस टाइप करिए। (Chrome और Edge — एंड्रॉयड वाले — में काम करता है।)",
+
+    // Website language card (new)
+    "Website language": "वेबसाइट की भाषा",
+    "Switch the language of the whole website — landing page, dashboard, everything. Your choice is remembered on this device.":
+      "पूरी वेबसाइट की भाषा बदलिए — लैंडिंग पेज, डैशबोर्ड, सब कुछ। आपकी पसंद इसी डिवाइस पर याद रहेगी।",
+    "Language": "भाषा",
+
+    // Guest banner
+    "Test mode.": "टेस्ट मोड।",
+    "You are using a guest account with sample shop data. Use Settings → Erase all records to start clean.":
+      "आप मेहमान खाते में हैं, नमूना डेटा के साथ। साफ़ शुरुआत के लिए Settings → Erase all records इस्तेमाल करें।",
+    "Create real account": "असली खाता बनाएँ",
+
+    // Voice toasts
+    "Did not catch anything — try again.": "कुछ सुनाई नहीं दिया — फिर कोशिश करें।",
+    "Microphone is blocked — allow mic access in your browser settings to use voice entry.":
+      "माइक बंद है — वॉइस इनपुट के लिए ब्राउज़र सेटिंग में माइक की अनुमति दीजिए।",
+    "Voice input failed — try again or type it in.": "वॉइस इनपुट नहीं हो पाया — फिर कोशिश करें या टाइप करें।",
+    "Voice input set to English (India)": "वॉइस इनपुट: English (India)",
+
+    // Accessibility / misc
+    "Main menu": "मुख्य मेनू",
+    "Choose month": "महीना चुनें",
+    "Last 6 months": "पिछले 6 महीने",
+    "Repayment amount": "किश्त की रकम",
+    "KAAMSETU logo — bridging work & opportunity": "KAAMSETU लोगो — काम और अवसर के बीच सेतु",
+    "KAAMSETU logo": "KAAMSETU लोगो"
+  };
+
+  /* ---------- regex rules for interpolated strings ---------- */
+  const PFX = { Profit: "मुनाफ़ा", Loss: "नुकसान", Investment: "निवेश", Lend: "उधार", Overview: "सारांश", Settings: "सेटिंग्स" };
+  const RULES = [
+    [/^([▲▼] \d+%) vs (.+)$/, "$1 बनाम $2"],
+    [/^Same as (.+)$/, "$1 जैसा ही"],
+    [/^New vs (.+)$/, "$1 में नया"],
+    [/^Compared with (.+)$/, "$1 की तुलना में"],
+    [/^(\d+) sales$/, "$1 बिक्री"],
+    [/^(\d+) records$/, "$1 रिकॉर्ड"],
+    [/^(\d+) assets? bought$/, "$1 संपत्तियाँ खरीदीं"],
+    [/^(\d+) assets in total$/, "कुल $1 संपत्तियाँ"],
+    [/^Sales (.+) minus cost price$/, "बिक्री $1, लागत घटाकर"],
+    [/^Expenses this month · net (.+)$/, "इस महीने का खर्च · शुद्ध $1"],
+    [/^Credit given · (.+) collected$/, "दिया गया उधार · $1 वसूला"],
+    [/^(.+) collected this month$/, "$1 इस महीने वसूला गया"],
+    [/^Where the money went · (.+)$/, "पैसा कहाँ गया · $1"],
+    [/^Assets bought in (.+)$/, "$1 में खरीदी संपत्तियाँ"],
+    [/^Sales in (.+)$/, "$1 की बिक्री"],
+    [/^(Profit|Loss|Investment|Lend) · /, (m, p1) => (PFX[p1] || p1) + " · "],
+    [/^Electricity is up (\d+)% this month$/, "इस महीने बिजली $1% बढ़ी"],
+    [/^Amount is more than the outstanding (.+)\.$/, "रकम बकाया $1 से ज़्यादा है।"],
+    [/^Cloud sync failed: (.+)$/, "क्लाउड सिंक विफल: $1"],
+    [/^Could not reach the cloud — working from this browser for now\. (.+)$/, "क्लाउड से कनेक्ट नहीं हो पाया — अभी इस ब्राउज़र में काम चल रहा है। $1"],
+    [/^Heard “(.*)” — could not turn that into a number\. Say digits, e\.g\. “five hundred”\.$/, "“$1” सुना — इसे रकम नहीं बना सके। अंक बोलिए, जैसे “पाँच सौ”।"]
+  ];
+
+  // DOM text nodes are always edge-trimmed by these two greedy \s* groups,
+  // so dictionary keys are stored without edge whitespace. Interior spaces matter.
+  function translateText(s) {
+    if (s == null) return s;
+    const m = String(s).match(/^(\s*)([\s\S]*?)(\s*)$/);
+    const lead = m[1], core = m[2], trail = m[3];
+    if (!core) return s;
+    if (Object.prototype.hasOwnProperty.call(HI, core)) return lead + HI[core] + trail;
+    for (const [re, sub] of RULES) {
+      if (re.test(core)) {
+        return lead + (typeof sub === 'function' ? core.replace(re, sub) : core.replace(re, sub)) + trail;
+      }
+    }
+    return s;
+  }
+
+  const LANG_KEY = 'ks:lang';
+
+  /* ---------- Node: export pure helpers only ---------- */
+  if (typeof window === 'undefined' || typeof document === 'undefined') {
+    return { translateText, HI, RULES, LANG_KEY };
+  }
+
+  /* ---------- Browser ---------- */
+  const currentLang = () => {
+    try { return localStorage.getItem(LANG_KEY) || 'en'; } catch (e) { return 'en'; }
+  };
+  const setLang = lang => {
+    try { localStorage.setItem(LANG_KEY, lang === 'hi' ? 'hi' : 'en'); } catch (e) { /* private mode */ }
+  };
+  const isHindi = () => currentLang() === 'hi';
+
+  let applying = false;
+  function apply(root) {
+    if (!isHindi() || applying) return;
+    applying = true;
+    try {
+      document.documentElement.lang = 'hi';
+      root = root || document.body || document.documentElement;
+      // 1) text nodes
+      const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
+        acceptNode(node) {
+          const p = node.parentNode;
+          if (!p) return NodeFilter.FILTER_REJECT;
+          const tag = p.nodeName;
+          if (tag === 'SCRIPT' || tag === 'STYLE' || tag === 'NOSCRIPT') return NodeFilter.FILTER_REJECT;
+          if (p.closest && p.closest('[data-i18n-skip]')) return NodeFilter.FILTER_REJECT;
+          return NodeFilter.FILTER_ACCEPT;
+        }
+      });
+      const nodes = [];
+      while (walker.nextNode()) nodes.push(walker.currentNode);
+      for (const n of nodes) {
+        const t = translateText(n.nodeValue);
+        if (t !== n.nodeValue) n.nodeValue = t;
+      }
+      // 2) translatable attributes
+      const els = root.querySelectorAll ? root.querySelectorAll('[placeholder],[aria-label],[title],[alt]') : [];
+      els.forEach(el => {
+        if (el.closest && el.closest('[data-i18n-skip]')) return;
+        for (const attr of ['placeholder', 'aria-label', 'title', 'alt']) {
+          const v = el.getAttribute(attr);
+          if (!v) continue;
+          const t = translateText(v);
+          if (t !== v) el.setAttribute(attr, t);
+        }
+      });
+      // 3) document title
+      const tEl = document.querySelector('title');
+      if (tEl) {
+        const t = translateText(tEl.textContent);
+        if (t !== tEl.textContent) tEl.textContent = t;
+      }
+    } finally {
+      applying = false;
+    }
+  }
+
+  if (isHindi()) {
+    const start = () => {
+      apply();
+      // Keep JS-rendered content in the chosen language after every re-render.
+      let pending = false;
+      const schedule = () => {
+        if (pending) return;
+        pending = true;
+        setTimeout(() => { pending = false; apply(); }, 30);
+      };
+      new MutationObserver(schedule).observe(document.documentElement, { childList: true, subtree: true, characterData: true });
+    };
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
+    else start();
+  } else {
+    document.documentElement.lang = 'en';
+  }
+
+  return { translateText, apply, currentLang, setLang, isHindi, HI, LANG_KEY };
+});

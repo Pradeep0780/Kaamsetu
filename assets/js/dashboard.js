@@ -373,6 +373,17 @@
             <h3>Voice input</h3>
             <p class="small muted" style="margin-bottom:0">Voice entry isn’t supported by this browser — just type as usual. (It works in Chrome and Edge, including on Android.)</p>
           </div>`;
+    let siteLang = 'en';
+    try { siteLang = localStorage.getItem('ks:lang') || 'en'; } catch (e) { /* private mode */ }
+    const langCard = `<div class="card">
+            <h3>Website language</h3>
+            <p class="small muted" style="margin-bottom:12px">Switch the language of the whole website — landing page, dashboard, everything. Your choice is remembered on this device.</p>
+            <div class="field" style="margin-bottom:0"><label for="site-lang">Language</label>
+              <select id="site-lang">
+                <option value="en"${siteLang === 'en' ? ' selected' : ''}>English</option>
+                <option value="hi"${siteLang === 'hi' ? ' selected' : ''}>हिन्दी (Hindi)</option>
+              </select></div>
+          </div>`;
     return `
       ${pageHead('Settings', 'Manage your shop profile and data', '')}
       <div class="grid-2">
@@ -394,6 +405,7 @@
             <div class="toggle-row"><div><b>Load sample data</b><div class="small muted">Adds 6 months of demo sales, expenses, investments and credit.</div></div><button class="btn ghost sm" data-act="sample">Load</button></div>
             <div class="toggle-row"><div><b>Export backup</b><div class="small muted">Download all your records as a JSON file.</div></div><button class="btn ghost sm" data-act="export">Export</button></div>
           </div>
+          ${langCard}
           ${voiceCard}
           <div class="card danger-zone">
             <h3>Danger zone</h3>
@@ -423,7 +435,7 @@
     $('#uname').textContent = user.name;
     $('#ushop').textContent = user.shop;
     $('#uavatar').textContent = (user.name || 'S').trim()[0].toUpperCase();
-    $('#today-label').textContent = new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+    $('#today-label').textContent = new Date().toLocaleDateString(KS.lib.locale(), { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
   }
 
   function route() {
@@ -443,6 +455,10 @@
     if (e.target.id === 'voice-lang') {
       try { localStorage.setItem('ks:voicelang', e.target.value); } catch (err) { /* private mode */ }
       toast(e.target.value === 'hi-IN' ? 'Voice input set to हिन्दी' : 'Voice input set to English (India)');
+    }
+    if (e.target.id === 'site-lang') {
+      try { localStorage.setItem('ks:lang', e.target.value); } catch (err) { /* private mode */ }
+      location.reload();
     }
   });
 

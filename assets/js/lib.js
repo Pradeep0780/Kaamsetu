@@ -14,6 +14,12 @@
   const sum = (arr, k) => (arr || []).reduce((s, x) => s + (Number(x && x[k]) || 0), 0);
   const loanOut = l => (Number(l && l.amount) || 0) - sum((l && l.repayments) || [], 'amount');
   const inM = (x, k) => String((x && x.date) || '').slice(0, 7) === k;
+  // Display locale for dates/months. Hindi UI (ks:lang=hi) renders months in Hindi;
+  // guarded so Node tests and non-browser contexts fall back to en-IN.
+  const locale = () => {
+    try { if (typeof localStorage !== 'undefined' && localStorage.getItem('ks:lang') === 'hi') return 'hi-IN'; } catch (e) { /* private mode */ }
+    return 'en-IN';
+  };
 
   // All 'YYYY-MM' helpers build *local* dates to avoid UTC-parse timezone shifts.
   const shiftMonth = (key, n) => {
@@ -22,8 +28,8 @@
     const d = new Date(y, m - 1 + n, 1);
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
   };
-  const monthName = k => { const [y, m] = String(k).split('-').map(Number); const d = new Date(y, m - 1, 1); return d.toLocaleDateString('en-IN', { month: 'long', year: 'numeric' }); };
-  const shortMonth = k => { const [y, m] = String(k).split('-').map(Number); const d = new Date(y, m - 1, 1); return d.toLocaleDateString('en-IN', { month: 'short' }); };
+  const monthName = k => { const [y, m] = String(k).split('-').map(Number); const d = new Date(y, m - 1, 1); return d.toLocaleDateString(locale(), { month: 'long', year: 'numeric' }); };
+  const shortMonth = k => { const [y, m] = String(k).split('-').map(Number); const d = new Date(y, m - 1, 1); return d.toLocaleDateString(locale(), { month: 'short' }); };
 
   const groupBy = (arr, key) => {
     const m = {};
@@ -124,5 +130,5 @@
     return Array.from(H).map(x => (x >>> 0).toString(16).padStart(8, '0')).join('');
   }
 
-  return { esc, money, sum, loanOut, inM, shiftMonth, monthName, shortMonth, groupBy, computeStats, change, diffById, sha256 };
+  return { esc, money, sum, loanOut, inM, shiftMonth, monthName, shortMonth, groupBy, computeStats, change, diffById, sha256, locale };
 });
