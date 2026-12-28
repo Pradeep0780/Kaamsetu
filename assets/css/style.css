@@ -85,6 +85,9 @@ th{font-size:11px;text-transform:uppercase;letter-spacing:.09em;color:var(--mute
 .topbar-land .wrap{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:24px;height:72px}
 .logo{display:inline-flex;align-items:center;gap:11px;font-family:var(--font-display);font-weight:800;font-size:22px;letter-spacing:.04em;color:var(--forest)}
 .logo-mark{width:40px;height:40px;border-radius:12px;background:var(--forest);color:var(--saffron);display:grid;place-items:center;font-family:var(--font-display);font-weight:800;font-size:22px;flex:none}
+.logo-img{width:40px;height:40px;border-radius:12px;background:var(--cream);border:1px solid var(--line);object-fit:contain;flex:none}
+.modal .logo-img{width:72px;height:72px;margin-bottom:6px}
+.about-logo{display:block;width:min(320px,100%);height:auto;margin-bottom:18px;border-radius:18px}
 .land-links{display:flex;justify-content:center;gap:32px;font-weight:600;color:var(--ink-2);font-size:14.5px}
 .land-links a{position:relative;padding:4px 0}
 .land-links a::after{content:"";position:absolute;left:0;right:100%;bottom:-2px;height:2px;background:var(--saffron);transition:right .25s}
@@ -189,6 +192,7 @@ footer .logo{font-size:19px}
 .topnav .wrap{max-width:none;display:flex;align-items:center;gap:28px;height:74px;padding:0 32px}
 .topnav .logo{color:#fff}
 .topnav .logo-mark{background:var(--saffron);color:var(--forest)}
+.topnav .logo-img{background:var(--cream);border-color:transparent}
 .menu{display:flex;gap:6px;flex:1;overflow-x:auto;scrollbar-width:none}
 .menu::-webkit-scrollbar{display:none}
 .side-link{display:inline-flex;align-items:center;gap:9px;padding:10px 16px;border-radius:999px;color:#cfe0d8;font-weight:700;font-size:14.5px;white-space:nowrap;transition:background .15s,color .15s;cursor:pointer;background:none;border:none}

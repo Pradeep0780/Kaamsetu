@@ -23,6 +23,7 @@ assets/js/config.js          app config — APP_NAME, Supabase keys (anon key is
 assets/js/core.js            auth (Supabase or local demo), data store, Supabase read/write
 assets/js/landing.js         landing page: auth modal, login / sign-up / Google
 assets/js/dashboard.js       dashboard: rendering, charts, forms
+assets/img/                  brand: kaamsetu-mark.png (nav/favicon), kaamsetu-logo.png (wordmark)
 supabase/schema.sql          tables, row-level security, triggers, indexes for the cloud backend
 tests/                       node:test unit + integration tests (see below)
 tests_smoke/smoke.js         headless boot check of both pages (needs jsdom)
