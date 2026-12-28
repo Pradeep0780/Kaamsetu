@@ -386,7 +386,7 @@
             <div class="field"><label>Sign-in method</label><input value="${user.provider === 'google' ? 'Google' : user.provider === 'guest' ? 'Guest (test account)' : 'Email & password'}" disabled></div>
             <button class="btn" type="submit">Save profile</button>
           </form>
-          <p class="small muted" style="margin-top:14px">${isDemo ? 'Demo mode: data is stored in this browser only.' : 'Connected to Supabase Auth.'}</p>
+          ${isDemo ? '<p class="small muted" style="margin-top:14px">Demo mode: data is stored in this browser only.</p>' : ''}
         </div>
         <div class="stack">
           <div class="card">
