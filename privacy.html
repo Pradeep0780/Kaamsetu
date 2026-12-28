@@ -35,7 +35,7 @@
     <h2>2. What we collect</h2>
     <p><strong>Account information.</strong> When you sign up we store your name, shop name, optional GST number, and your email address. If you sign in with Google, Google shares your basic profile with us (name and email); we do not receive your Google password.</p>
     <p><strong>Shop records you enter.</strong> Sales (and cost price), expenses and categories, investments, and credit records (customer loans and supplier loans, amounts, dates, part-payments). These are the records you type in — we do not pull bank statements or scrape anything.</p>
-    <p><strong>Technical data.</strong> Your browser stores data locally (localStorage) to keep you signed in and to mirror your books. Our hosting provider receives standard HTTP request logs (IP address, browser, time) when you load a page.</p>
+    <p><strong>Technical data.</strong> Your browser stores data locally (localStorage) to keep you signed in and to mirror your books. Our hosting provider receives standard HTTP request logs (IP address, browser, time) when you load a page. If you use voice dictation (the mic buttons), audio is processed by your browser's built-in speech service — not by KAAMSETU — and only the recognised text is entered into the field.</p>
 
     <h2>3. How your data is stored</h2>
     <p><strong>Cloud mode (signed-in account).</strong> Records are stored in a Supabase Postgres database (region: Mumbai, India — <code>ap-south-1</code>). Every table is protected by row-level security, which means a shop can only ever read or write its own rows — no other account, including us running ordinary queries, can see another shop's records through the app's API.</p>
@@ -48,9 +48,11 @@
     <h2>5. Who else touches it</h2>
     <ul>
       <li><strong>Supabase</strong> (database &amp; authentication) — stores your account and shop records, hosted in India by Supabase Inc.</li>
+      <li><strong>Your browser's speech service</strong> (e.g. Google on Chrome) — only while you tap a mic button to dictate. Your audio is processed by the browser's own speech engine, not by KAAMSETU; we receive only the resulting text and never see, store or transmit audio.</li>
       <li><strong>Google</strong> — only if you choose "Continue with Google", to verify who you are (OAuth).</li>
       <li><strong>Vercel</strong> — serves the website and its pages to your browser.</li>
     </ul>
+    <p>Voice dictation is entirely optional — every field works by typing. If your browser has no speech recognition, mic buttons simply do not appear.</p>
     <p>That is the complete list. No analytics beacons, advertising networks, or data brokers.</p>
 
     <h2>6. Your rights &amp; your data</h2>

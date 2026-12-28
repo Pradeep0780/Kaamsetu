@@ -20,6 +20,7 @@ index.html, dashboard.html   the two pages
 privacy.html, terms.html     legal pages (linked from footer, signup, Settings)
 assets/css/style.css         all styles
 assets/js/lib.js             shared pure helpers (single source of truth, unit-tested)
+assets/js/voice.js           voice input for entry fields — Web Speech API + spoken-number parsing
 assets/js/config.js          app config — APP_NAME, Supabase keys (anon key is public-by-design)
 assets/js/core.js            auth (Supabase or local demo), data store, Supabase read/write
 assets/js/landing.js         landing page: auth modal, login / sign-up / Google

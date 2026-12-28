@@ -104,4 +104,9 @@
       if (!hasSupabase()) { toast('Signed in with Google (demo account)'); location.href = 'dashboard.html'; }
     });
   });
+
+  // Voice entry for the sign-up form fields (mic buttons appear only in supported browsers)
+  if (window.KAAMSETU_VOICE && window.KAAMSETU_VOICE.enhance) {
+    window.KAAMSETU_VOICE.enhance(document.getElementById('signupForm'));
+  }
 })();

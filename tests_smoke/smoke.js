@@ -16,7 +16,7 @@ function loadPage(htmlFile, { seed } = {}) {
   const dom = new JSDOM(html, { url: 'http://localhost:8080/' + htmlFile, runScripts: 'outside-only', pretendToBeVisual: true });
   const { window } = dom;
   if (seed) seed(window);
-  for (const src of ['assets/js/lib.js', 'assets/js/config.js', 'assets/js/core.js']) {
+  for (const src of ['assets/js/lib.js', 'assets/js/voice.js', 'assets/js/config.js', 'assets/js/core.js']) {
     window.eval(read(src));
   }
   return { dom, window };

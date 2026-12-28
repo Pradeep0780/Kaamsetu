@@ -158,14 +158,14 @@
         <div class="card">
           <h3>Add sale</h3>
           <form data-form="sale">
-            <div class="field"><label for="s-title">Item / description</label><input id="s-title" name="title" required placeholder="e.g. Atta 10kg"></div>
+            <div class="field"><label for="s-title">Item / description</label><input id="s-title" name="title" required placeholder="e.g. Atta 10kg" data-mic="text"></div>
             <div class="grid2">
-              <div class="field"><label for="s-amt">Sale amount (₹)</label><input id="s-amt" name="amount" type="number" min="1" step="1" required></div>
-              <div class="field"><label for="s-cost">Cost price (₹)</label><input id="s-cost" name="cost" type="number" min="0" step="1" placeholder="0 if unknown"></div>
+              <div class="field"><label for="s-amt">Sale amount (₹)</label><input id="s-amt" name="amount" type="number" min="1" step="1" required data-mic="number"></div>
+              <div class="field"><label for="s-cost">Cost price (₹)</label><input id="s-cost" name="cost" type="number" min="0" step="1" placeholder="0 if unknown" data-mic="number"></div>
             </div>
             <div class="grid2">
               <div class="field"><label for="s-date">Date</label><input id="s-date" name="date" type="date" value="${T}"></div>
-              <div class="field"><label for="s-cat">Category</label><input id="s-cat" name="category" placeholder="Groceries, Dairy…"></div>
+              <div class="field"><label for="s-cat">Category</label><input id="s-cat" name="category" placeholder="Groceries, Dairy…" data-mic="text"></div>
             </div>
             <button class="btn full" type="submit">Save sale</button>
           </form>
@@ -206,8 +206,8 @@
         <div class="card">
           <h3>Add expense</h3>
           <form data-form="expense">
-            <div class="field"><label for="e-title">Expense</label><input id="e-title" name="title" required placeholder="e.g. Electricity bill"></div>
-            <div class="field"><label for="e-amt">Amount (₹)</label><input id="e-amt" name="amount" type="number" min="1" step="1" required></div>
+            <div class="field"><label for="e-title">Expense</label><input id="e-title" name="title" required placeholder="e.g. Electricity bill" data-mic="text"></div>
+            <div class="field"><label for="e-amt">Amount (₹)</label><input id="e-amt" name="amount" type="number" min="1" step="1" required data-mic="number"></div>
             <div class="grid2">
               <div class="field"><label for="e-date">Date</label><input id="e-date" name="date" type="date" value="${T}"></div>
               <div class="field"><label for="e-cat">Category</label>
@@ -258,9 +258,9 @@
         <div class="card">
           <h3>Add investment</h3>
           <form data-form="inv">
-            <div class="field"><label for="inv-title">Asset / description</label><input id="inv-title" name="title" required placeholder="e.g. Visi cooler"></div>
+            <div class="field"><label for="inv-title">Asset / description</label><input id="inv-title" name="title" required placeholder="e.g. Visi cooler" data-mic="text"></div>
             <div class="grid2">
-              <div class="field"><label for="inv-amt">Amount (₹)</label><input id="inv-amt" name="amount" type="number" min="1" step="1" required></div>
+              <div class="field"><label for="inv-amt">Amount (₹)</label><input id="inv-amt" name="amount" type="number" min="1" step="1" required data-mic="number"></div>
               <div class="field"><label for="inv-date">Date</label><input id="inv-date" name="date" type="date" value="${T}"></div>
             </div>
             <div class="field"><label for="inv-cat">Type</label>
@@ -310,7 +310,7 @@
         <td class="num"><b>${money(Math.max(0, loanOut(l)))}</b></td>
         <td>${status(l)}</td>
         <td>${loanOut(l) > 0 ? `<form class="inline-form" data-form="repay" data-id="${l.id}">
-            <input name="amount" type="number" min="1" step="1" placeholder="₹ amount" required aria-label="Repayment amount">
+            <input name="amount" type="number" min="1" step="1" placeholder="₹ amount" required aria-label="Repayment amount" data-mic="number">
             <button class="btn sm" type="submit">Record</button></form>` : '<span class="small muted">—</span>'}</td>
         <td><button class="btn ghost sm" data-act="del-loan" data-id="${l.id}">Delete</button></td></tr>`).join('')}
       </tbody></table></div>` : '<div class="empty">No records yet.</div>';
@@ -332,13 +332,13 @@
                 <option value="lend">Customer owes me</option>
                 <option value="borrow">I owe supplier</option>
               </select></div>
-            <div class="field"><label for="ln-party">Customer or supplier name</label><input id="ln-party" name="party" required placeholder="Name or firm"></div>
+            <div class="field"><label for="ln-party">Customer or supplier name</label><input id="ln-party" name="party" required placeholder="Name or firm" data-mic="text"></div>
             <div class="grid2">
-              <div class="field"><label for="ln-amt">Amount (₹)</label><input id="ln-amt" name="amount" type="number" min="1" step="1" required></div>
+              <div class="field"><label for="ln-amt">Amount (₹)</label><input id="ln-amt" name="amount" type="number" min="1" step="1" required data-mic="number"></div>
               <div class="field"><label for="ln-date">Date</label><input id="ln-date" name="date" type="date" value="${T}"></div>
             </div>
             <div class="field"><label for="ln-due">Due date</label><input id="ln-due" name="due" type="date"></div>
-            <div class="field"><label for="ln-note">Note</label><input id="ln-note" name="note" placeholder="Optional"></div>
+            <div class="field"><label for="ln-note">Note</label><input id="ln-note" name="note" placeholder="Optional" data-mic="text"></div>
             <button class="btn full" type="submit">Save credit record</button>
           </form>
         </div>
@@ -356,15 +356,32 @@
   /* ---------- SETTINGS ---------- */
   function renderSettings() {
     const isDemo = !KS.hasSupabase();
+    const voiceSupported = !!(window.KAAMSETU_VOICE && window.KAAMSETU_VOICE.supported);
+    let vlang = 'en-IN';
+    try { vlang = localStorage.getItem('ks:voicelang') || 'en-IN'; } catch (e) { /* private mode */ }
+    const voiceCard = voiceSupported
+      ? `<div class="card">
+            <h3>Voice input</h3>
+            <p class="small muted" style="margin-bottom:12px">Tap the mic icon on any field to dictate. Say amounts in digits or words — “paanch sau” and “five hundred” both work.</p>
+            <div class="field" style="margin-bottom:0"><label for="voice-lang">Dictation language</label>
+              <select id="voice-lang">
+                <option value="en-IN"${vlang === 'en-IN' ? ' selected' : ''}>English (India)</option>
+                <option value="hi-IN"${vlang === 'hi-IN' ? ' selected' : ''}>हिन्दी (Hindi)</option>
+              </select></div>
+          </div>`
+      : `<div class="card">
+            <h3>Voice input</h3>
+            <p class="small muted" style="margin-bottom:0">Voice entry isn’t supported by this browser — just type as usual. (It works in Chrome and Edge, including on Android.)</p>
+          </div>`;
     return `
       ${pageHead('Settings', 'Manage your shop profile and data', '')}
       <div class="grid-2">
         <div class="card">
           <h3>Shop profile</h3>
           <form data-form="profile">
-            <div class="field"><label for="pf-shop">Shop name</label><input id="pf-shop" name="shop" required value="${esc(user.shop)}"></div>
-            <div class="field"><label for="pf-name">Owner name</label><input id="pf-name" name="name" required value="${esc(user.name)}"></div>
-            <div class="field"><label for="pf-gst">GST number <span class="muted" style="font-weight:600">(optional)</span></label><input id="pf-gst" name="gst" maxlength="15" value="${esc(user.gst || '')}" placeholder="Leave blank if not registered" style="text-transform:uppercase"></div>
+            <div class="field"><label for="pf-shop">Shop name</label><input id="pf-shop" name="shop" required value="${esc(user.shop)}" data-mic="text"></div>
+            <div class="field"><label for="pf-name">Owner name</label><input id="pf-name" name="name" required value="${esc(user.name)}" data-mic="text"></div>
+            <div class="field"><label for="pf-gst">GST number <span class="muted" style="font-weight:600">(optional)</span></label><input id="pf-gst" name="gst" maxlength="15" value="${esc(user.gst || '')}" placeholder="Leave blank if not registered" style="text-transform:uppercase" data-mic="gst"></div>
             <div class="field"><label>Sign-in email</label><input value="${esc(user.email || '')}" disabled></div>
             <div class="field"><label>Sign-in method</label><input value="${user.provider === 'google' ? 'Google' : user.provider === 'guest' ? 'Guest (test account)' : 'Email & password'}" disabled></div>
             <button class="btn" type="submit">Save profile</button>
@@ -377,6 +394,7 @@
             <div class="toggle-row"><div><b>Load sample data</b><div class="small muted">Adds 6 months of demo sales, expenses, investments and credit.</div></div><button class="btn ghost sm" data-act="sample">Load</button></div>
             <div class="toggle-row"><div><b>Export backup</b><div class="small muted">Download all your records as a JSON file.</div></div><button class="btn ghost sm" data-act="export">Export</button></div>
           </div>
+          ${voiceCard}
           <div class="card danger-zone">
             <h3>Danger zone</h3>
             <div class="toggle-row" style="border:none"><div><b>Erase all records</b><div class="small muted">Deletes every sale, expense, investment and credit record.</div></div><button class="btn danger sm" data-act="reset">Erase data</button></div>
@@ -415,12 +433,17 @@
     $('#page-title').textContent = TITLES[page];
     document.title = TITLES[page] + ' · KAAMSETU';
     view.innerHTML = PAGES[page]();
+    if (window.KAAMSETU_VOICE && window.KAAMSETU_VOICE.enhance) window.KAAMSETU_VOICE.enhance(view);
     window.scrollTo({ top: 0 });
   }
 
   /* ---------- events ---------- */
   document.addEventListener('change', e => {
     if (e.target.id === 'period' && /^\d{4}-\d{2}$/.test(e.target.value)) { period = e.target.value; route(); }
+    if (e.target.id === 'voice-lang') {
+      try { localStorage.setItem('ks:voicelang', e.target.value); } catch (err) { /* private mode */ }
+      toast(e.target.value === 'hi-IN' ? 'Voice input set to हिन्दी' : 'Voice input set to English (India)');
+    }
   });
 
   document.addEventListener('click', async e => {

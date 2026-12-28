@@ -5,7 +5,7 @@
   "description": "Accounting dashboard for shopkeepers: sales, expenses, profit & loss, investments, and lending/borrowing.",
   "scripts": {
     "start": "python3 -m http.server 8080",
-    "check": "node --check assets/js/lib.js && node --check assets/js/config.js && node --check assets/js/core.js && node --check assets/js/landing.js && node --check assets/js/dashboard.js",
+    "check": "node --check assets/js/lib.js && node --check assets/js/voice.js && node --check assets/js/config.js && node --check assets/js/core.js && node --check assets/js/landing.js && node --check assets/js/dashboard.js",
     "test": "node --test tests/*.test.js"
   }
 }

@@ -53,6 +53,17 @@ input,select,textarea{width:100%;padding:11px 14px;border:1.5px solid var(--line
 input:focus,select:focus,textarea:focus{border-color:var(--forest-3);box-shadow:0 0 0 4px rgba(31,115,96,.14)}
 input:disabled{background:var(--line-2);color:var(--muted)}
 label{display:block;font-size:12.5px;font-weight:700;color:var(--ink-2);margin-bottom:6px;letter-spacing:.02em}
+/* ---------- voice input mic buttons ---------- */
+.mic-wrap{position:relative;display:block;width:100%}
+.mic-wrap>input{padding-right:46px}
+.mic-btn{position:absolute;right:6px;top:50%;transform:translateY(-50%);width:34px;height:34px;padding:0;border-radius:50%;border:1.5px solid var(--line);background:var(--saffron-soft);color:var(--forest);display:inline-flex;align-items:center;justify-content:center;cursor:pointer;transition:background .15s,border-color .15s}
+.mic-btn:hover{border-color:var(--saffron-2);background:#fce8bd}
+.mic-btn.listening{background:var(--bad);border-color:var(--bad);color:#fff;animation:mic-pulse 1.1s ease-in-out infinite}
+@keyframes mic-pulse{0%,100%{box-shadow:0 0 0 0 rgba(185,58,36,.45)}50%{box-shadow:0 0 0 7px rgba(185,58,36,.14)}}
+.inline-form .mic-wrap{width:auto;flex:0 0 auto}
+.inline-form .mic-wrap>input{width:118px}
+@media (max-width:390px){.inline-form .mic-wrap{flex:1 1 140px;width:100%}.inline-form .mic-wrap>input{width:100%}}
+@media (prefers-reduced-motion:reduce){.mic-btn.listening{animation:none}}
 .field{margin-bottom:14px}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
 .inline-form{display:flex;gap:6px;align-items:center}

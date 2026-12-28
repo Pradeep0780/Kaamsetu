@@ -11,6 +11,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700;9..144,800&family=Manrope:wght@400;500;600;700;800&family=Noto+Sans+Devanagari:wght@600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="assets/css/style.css">
   <script src="assets/js/lib.js"></script>
+  <script src="assets/js/voice.js"></script>
   <script src="assets/js/config.js"></script>
   <!-- Optional local overrides (git-ignored); copy assets/js/config.local.js.example -->
   <script src="assets/js/config.local.js" onerror="this.remove()"></script>
@@ -181,11 +182,11 @@
 
     <form id="signupForm" class="hidden" novalidate>
       <div class="grid2">
-        <div class="field"><label for="su-shop">Shop name</label><input id="su-shop" name="shop" required placeholder="Sharma Kirana"></div>
-        <div class="field"><label for="su-name">Your name</label><input id="su-name" name="name" required placeholder="Rakesh Sharma"></div>
+        <div class="field"><label for="su-shop">Shop name</label><input id="su-shop" name="shop" required placeholder="Sharma Kirana" data-mic="text"></div>
+        <div class="field"><label for="su-name">Your name</label><input id="su-name" name="name" required placeholder="Rakesh Sharma" data-mic="text"></div>
       </div>
       <div class="field"><label for="su-email">Email</label><input id="su-email" name="email" type="email" required placeholder="you@shop.com" autocomplete="email"></div>
-      <div class="field"><label for="su-gst">GST number <span class="muted" style="font-weight:600">(optional)</span></label><input id="su-gst" name="gst" placeholder="e.g. 22AAAAA0000A1Z5" maxlength="15" style="text-transform:uppercase"></div>
+      <div class="field"><label for="su-gst">GST number <span class="muted" style="font-weight:600">(optional)</span></label><input id="su-gst" name="gst" placeholder="e.g. 22AAAAA0000A1Z5" maxlength="15" style="text-transform:uppercase" data-mic="gst"></div>
       <div class="grid2">
         <div class="field"><label for="su-pass">Password</label><input id="su-pass" name="password" type="password" minlength="6" required placeholder="Min. 6 characters" autocomplete="new-password"></div>
         <div class="field"><label for="su-pass2">Confirm</label><input id="su-pass2" name="confirm" type="password" minlength="6" required placeholder="Repeat password" autocomplete="new-password"></div>
