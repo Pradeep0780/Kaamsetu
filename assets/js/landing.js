@@ -24,9 +24,13 @@
   modal.addEventListener('click', e => { if (e.target === modal) closeModal(); });
   document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal(); });
 
-  $('#modeNote').textContent = hasSupabase()
-    ? 'Secured by Supabase Auth.'
-    : 'Demo mode: accounts are saved in this browser. Add Supabase keys in assets/js/config.js for real Google sign-in.';
+  // Mode note only in demo mode; the Supabase-backed mode needs no extra note.
+  const modeNote = $('#modeNote');
+  if (hasSupabase()) {
+    modeNote.classList.add('hidden');
+  } else {
+    modeNote.textContent = 'Demo mode: accounts are saved in this browser. Add Supabase keys in assets/js/config.js for real Google sign-in.';
+  }
 
   // If already signed in, the nav button goes straight to the dashboard
   const existing = await Auth.current();
