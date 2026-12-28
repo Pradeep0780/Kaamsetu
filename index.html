@@ -8,6 +8,13 @@
           crossorigin="anonymous"></script>
   <title>KAAMSETU · Your shop's right hand</title>
   <link rel="icon" type="image/png" href="assets/img/kaamsetu-favicon-64.png">
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta name="theme-color" content="#0d3b30">
+  <link rel="apple-touch-icon" href="assets/img/apple-touch-icon.png">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Kaamsetu">
   <meta name="description" content="KAAMSETU tracks shop sales, profit, loss, investments and credit for shop owners, in one simple dashboard.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -203,5 +210,13 @@
   </div>
 </div>
 
+<script>
+  // PWA: offline shell via service worker (no-op when unsupported or offline-unavailable)
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', function () {
+      navigator.serviceWorker.register('/sw.js').catch(function () { /* app still works online */ });
+    });
+  }
+</script>
 </body>
 </html>

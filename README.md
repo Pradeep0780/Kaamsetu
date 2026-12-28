@@ -18,6 +18,7 @@ Open http://localhost:8080 .
 ```
 index.html, dashboard.html   the two pages
 privacy.html, terms.html     legal pages (linked from footer, signup, Settings)
+manifest.webmanifest, sw.js  installable PWA shell (offline caching of the app shell)
 assets/css/style.css         all styles
 assets/js/lib.js             shared pure helpers (single source of truth, unit-tested)
 assets/js/voice.js           voice input for entry fields — Web Speech API + spoken-number parsing
@@ -49,6 +50,12 @@ npm run check     # syntax-check all JavaScript
 node tests_smoke/smoke.js   # optional: headless boot of both pages (npm install --no-save jsdom first)
 ```
 CI (`.github/workflows/ci.yml`) runs both on every push and pull request, and verifies that every `assets/...` file referenced by the HTML actually exists.
+
+## Install as an app (Android / Chrome / desktop)
+The site is a full PWA: open https://kaamsetu-puce.vercel.app on a phone, tap the browser menu → **Add to Home screen** (or "Install app"). The app installs with the Kaamsetu icon and opens full-screen — no Play Store needed. Offline support covers the app shell; your data syncs when back online.
+
+## Android APK
+A signed APK cannot be built in this repo's environment (no Android SDK/Java), but the app is PWA-ready so Google's **PWABuilder** (https://www.pwabuilder.com) can produce a signed APK/AAB in minutes from the deployed URL: paste the site URL → Package for stores → Android → Generate. For a full-screen TWA without a browser bar, Google gives a signing fingerprint — share it and we can add the `/.well-known/assetlinks.json` that verifies it.
 
 ## Notes
 - Bills: every saved bill is stored per shopkeeper in the browser and mirrored to Supabase only when the optional `bills` table exists (SQL included at the bottom of `supabase/schema.sql`). Without it, bills stay on the device while the linked sale row still syncs through `sales`.
