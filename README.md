@@ -17,6 +17,7 @@ Open http://localhost:8080 .
 ## Project layout
 ```
 index.html, dashboard.html   the two pages
+privacy.html, terms.html     legal pages (linked from footer, signup, Settings)
 assets/css/style.css         all styles
 assets/js/lib.js             shared pure helpers (single source of truth, unit-tested)
 assets/js/config.js          app config — APP_NAME, Supabase keys (anon key is public-by-design)

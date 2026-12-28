@@ -382,7 +382,8 @@
             <div class="toggle-row" style="border:none"><div><b>Erase all records</b><div class="small muted">Deletes every sale, expense, investment and credit record.</div></div><button class="btn danger sm" data-act="reset">Erase data</button></div>
           </div>
         </div>
-      </div>`;
+      </div>
+      <p class="small muted" style="margin-top:18px">Legal: <a href="privacy.html" target="_blank" rel="noopener" style="text-decoration:underline">Privacy Policy</a> · <a href="terms.html" target="_blank" rel="noopener" style="text-decoration:underline">Terms of Service</a></p>`;
   }
 
   const PAGES = { overview: renderOverview, profit: renderProfit, loss: renderLoss, investment: renderInvestment, lend: renderLend, settings: renderSettings };

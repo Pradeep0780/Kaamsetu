@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Privacy Policy · KAAMSETU</title>
+  <link rel="icon" type="image/png" href="assets/img/kaamsetu-favicon-64.png">
+  <meta name="description" content="How KAAMSETU collects, stores and protects the data of shop owners who use it: what we collect, where it lives, and your rights.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700;9..144,800&family=Manrope:wght@400;500;600;700;800&family=Noto+Sans+Devanagari:wght@600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body>
+
+<header class="topbar-land">
+  <div class="wrap">
+    <a class="logo" href="index.html"><img class="logo-img" src="assets/img/kaamsetu-mark.png" alt="KAAMSETU" width="40" height="40">KAAMSETU</a>
+    <nav class="land-links"></nav>
+    <div class="nav-actions"><a class="btn ghost sm" href="index.html">Back to home</a></div>
+  </div>
+</header>
+
+<main class="section" style="padding-top:72px">
+  <div class="wrap legal">
+    <span class="kicker">Privacy Policy</span>
+    <h1 style="font-size:44px;color:var(--forest);margin:14px 0 6px">Your shop's data stays your shop's data.</h1>
+    <p class="muted small">Last updated: 28 December 2026</p>
+
+    <p class="legal-note">This page explains what KAAMSETU collects, why, and where it is stored. It is written in plain language for shop owners. It is not legal advice — if you need advice for your business, consult a qualified professional.</p>
+
+    <h2>1. Who we are</h2>
+    <p>KAAMSETU is a bookkeeping dashboard for small shops in India. It is created and operated by <strong>Pradeep Kumar</strong>, Bhelwa Chhatuani, Motihari, Bihar, India. The app is available at <a href="https://kaamsetu-puce.vercel.app">kaamsetu-puce.vercel.app</a>. You can reach the operator through the public repository at <a href="https://github.com/Pradeep0780">github.com/Pradeep0780</a>.</p>
+
+    <h2>2. What we collect</h2>
+    <p><strong>Account information.</strong> When you sign up we store your name, shop name, optional GST number, and your email address. If you sign in with Google, Google shares your basic profile with us (name and email); we do not receive your Google password.</p>
+    <p><strong>Shop records you enter.</strong> Sales (and cost price), expenses and categories, investments, and credit records (customer loans and supplier loans, amounts, dates, part-payments). These are the records you type in — we do not pull bank statements or scrape anything.</p>
+    <p><strong>Technical data.</strong> Your browser stores data locally (localStorage) to keep you signed in and to mirror your books. Our hosting provider receives standard HTTP request logs (IP address, browser, time) when you load a page.</p>
+
+    <h2>3. How your data is stored</h2>
+    <p><strong>Cloud mode (signed-in account).</strong> Records are stored in a Supabase Postgres database (region: Mumbai, India — <code>ap-south-1</code>). Every table is protected by row-level security, which means a shop can only ever read or write its own rows — no other account, including us running ordinary queries, can see another shop's records through the app's API.</p>
+    <p><strong>Browser / demo mode.</strong> If you use KAAMSETU without a cloud account (demo mode or the guest test account), everything stays inside your browser on your device. Nothing is transmitted to a server. Clearing your browser data erases it permanently.</p>
+    <p><strong>A local mirror.</strong> Even in cloud mode we keep a copy of your records in your browser so the app keeps working if the connection drops. Saves are mirrored to the cloud when it is reachable again.</p>
+
+    <h2>4. How we use what we collect</h2>
+    <p>We use your data only to provide the service: to sign you in, to store and show your sales, expenses, profit/loss, investments and credit records, to sync them across your devices, and to let you export a backup. We do not sell your data, show you ads, or use your shop records for any unrelated purpose.</p>
+
+    <h2>5. Who else touches it</h2>
+    <ul>
+      <li><strong>Supabase</strong> (database &amp; authentication) — stores your account and shop records, hosted in India by Supabase Inc.</li>
+      <li><strong>Google</strong> — only if you choose "Continue with Google", to verify who you are (OAuth).</li>
+      <li><strong>Vercel</strong> — serves the website and its pages to your browser.</li>
+    </ul>
+    <p>That is the complete list. No analytics beacons, advertising networks, or data brokers.</p>
+
+    <h2>6. Your rights &amp; your data</h2>
+    <p>You own your shop records. You can at any time:</p>
+    <ul>
+      <li><strong>Export</strong> everything as a JSON backup (Settings → Export backup);</li>
+      <li><strong>Erase</strong> all records — sales, expenses, investments and credit — from both your browser and the cloud (Settings → Erase all records);</li>
+      <li><strong>Correct</strong> any record directly in the dashboard;</li>
+      <li><strong>Delete your account.</strong> To delete your account and all associated records entirely, contact the operator via the repository above. We will delete the rows tied to your account and your auth record within 30 days.</li>
+    </ul>
+    <p>Under India's Digital Personal Data Protection Act, 2023 you also have the right to access, correct and erase your personal data, and to grievance redressal. To exercise any of these, contact us the same way. We will respond within 30 days.</p>
+
+    <h2>7. Security</h2>
+    <p>Records travel over HTTPS, the database enforces per-shop row-level security, and passwords (in demo mode) are stored only as salted hashes, never in plain text. No system is perfectly secure; if you believe your account was accessed without permission, sign out everywhere and contact us immediately.</p>
+
+    <h2>8. Children</h2>
+    <p>KAAMSETU is built for shop owners and is not intended for children under 18. We do not knowingly collect data from children.</p>
+
+    <h2>9. Changes to this policy</h2>
+    <p>If this policy changes, the "Last updated" date above will change with it. Material changes will be announced in the app before they take effect.</p>
+
+    <h2>10. Contact</h2>
+    <p>Pradeep Kumar · Bhelwa Chhatuani, Motihari, Bihar, India · via <a href="https://github.com/Pradeep0780">github.com/Pradeep0780</a></p>
+  </div>
+</main>
+
+<footer>
+  <div class="wrap">
+    <div>
+      <div class="logo"><img class="logo-img" src="assets/img/kaamsetu-mark.png" alt="KAAMSETU" width="36" height="36">KAAMSETU</div>
+      <div class="small" style="margin-top:6px">Your shop's right hand · Created by Pradeep Kumar · Bhelwa Chhatuani, Motihari, Bihar, India</div>
+    </div>
+    <div class="small">© 2026 KAAMSETU · <a href="privacy.html">Privacy Policy</a> · <a href="terms.html">Terms of Service</a></div>
+  </div>
+</footer>
+</body>
+</html>
