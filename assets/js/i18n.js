@@ -103,6 +103,11 @@
     "Our promise": "हमारा वादा",
     "Plain language, big actions and your data kept private to your shop.":
       "सरल भाषा, बड़े कदम, और आपका डेटा सिर्फ़ आपकी दुकान का।",
+    // Landing · about — app download
+    "KAAMSETU on your phone": "आपके फ़ोन पर KAAMSETU",
+    "Download the Android app — it installs on your phone like an APK (via Chrome), opens full-screen and works even when the network doesn't. No Play Store needed, free forever.":
+      "Android ऐप डाउनलोड करें — यह Chrome से APK की तरह फोन पर इंस्टॉल होता है, फुल-स्क्रीन खुलता है और नेटवर्क न हो तब भी चलता है। Play Store की ज़रूरत नहीं, हमेशा मुफ़्त।",
+    "Download Android app": "Android ऐप डाउनलोड करें",
 
     // Landing · CTA band & footer
     "Ready to know your real profit?": "अपना असली मुनाफ़ा जानने को तैयार हैं?",

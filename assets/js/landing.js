@@ -105,6 +105,29 @@
     });
   });
 
+  // About-section "Download Android app": use Chrome's install prompt (which
+  // installs this PWA as a WebAPK on Android); fall back to manual instructions.
+  let deferredInstall = null;
+  window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferredInstall = e; });
+  const installBtn = $('#installAppBtn');
+  if (installBtn) {
+    installBtn.addEventListener('click', async () => {
+      if (deferredInstall) {
+        deferredInstall.prompt();
+        try {
+          const choice = await deferredInstall.userChoice;
+          if (choice && choice.outcome === 'accepted') toast('Installing KAAMSETU on your phone…');
+        } catch (_) { /* user dismissed */ }
+        deferredInstall = null;
+        return;
+      }
+      const hint = $('#installAppHint');
+      if (hint) hint.hidden = false;
+      toast('Use the browser menu to install KAAMSETU.');
+    });
+    window.addEventListener('appinstalled', () => toast('KAAMSETU installed on your phone!'));
+  }
+
   // Voice entry for the sign-up form fields (mic buttons appear only in supported browsers)
   if (window.KAAMSETU_VOICE && window.KAAMSETU_VOICE.enhance) {
     window.KAAMSETU_VOICE.enhance(document.getElementById('signupForm'));

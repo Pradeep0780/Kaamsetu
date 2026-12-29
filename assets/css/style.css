@@ -205,6 +205,11 @@ th{font-size:11px;text-transform:uppercase;letter-spacing:.09em;color:var(--mute
 .pillar{background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.12);border-radius:20px;padding:22px 24px}
 .pillar b{display:block;font-family:var(--font-display);font-size:20px;color:#fff;margin-bottom:4px}
 .pillar span{font-size:14.5px;opacity:.85}
+.app-download{grid-column:1/-1;display:flex;justify-content:space-between;align-items:center;gap:28px;flex-wrap:wrap;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);border-radius:20px;padding:22px 24px;position:relative;z-index:1}
+.app-download-copy b{display:block;font-family:var(--font-display);font-size:20px;color:#fff;margin-bottom:4px}
+.app-download-copy span{font-size:14.5px;opacity:.88;display:block;max-width:56ch}
+.app-hint{display:block;color:var(--saffron);font-size:12.5px;margin-top:10px;max-width:52ch;font-weight:600}
+.app-download-btn{white-space:nowrap}
 
 .cta-band{display:flex;justify-content:space-between;align-items:center;gap:24px;flex-wrap:wrap;background:var(--saffron);color:var(--forest);border-radius:34px;padding:56px 60px;margin:0 0 104px}
 .cta-band h2{font-size:44px;font-weight:800;margin-bottom:6px;line-height:1.1}
@@ -475,6 +480,8 @@ tr.cur td{font-weight:700}
   .cta-band{padding:30px 22px;border-radius:26px;margin-bottom:64px}
   .cta-band .btn{width:100%}
   .cta-band h2{font-size:30px}
+  .app-download{flex-direction:column;align-items:stretch;padding:20px}
+  .app-download-btn{width:100%}
   .wrap{padding:0 18px}
 }
 @media (max-width:380px){
