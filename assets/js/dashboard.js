@@ -1500,6 +1500,66 @@
         : renderAdminCards(filtered, list.length ? 'No matching requests found.' : emptyMsg)}`;
   }
 
+  async function notifySiteReady(r, deliveryUrl, adminNote) {
+    if (!r) return;
+    const itemLabel = r.need === 'poster' ? 'poster' : r.need === 'website' ? 'website' : 'website & poster';
+    const title = r.need === 'poster' ? 'Your poster is ready!' : r.need === 'website' ? 'Your website is ready!' : 'Your website & poster are ready!';
+    const parts = [`Your custom ${itemLabel} for "${r.shopName || 'your shop'}" is ready.`];
+    if (deliveryUrl) parts.push(`Open link: ${deliveryUrl}`);
+    if (adminNote) parts.push(`Note: ${adminNote}`);
+    const entry = {
+      id: uid(),
+      recipientId: r.userId || null,
+      recipientEmail: r.userEmail || r.shopName || '',
+      title,
+      body: parts.join('\n'),
+      tone: 'good',
+      senderEmail: user.email || ADMIN_EMAIL,
+      createdAt: new Date().toISOString()
+    };
+    if (cloud && typeof Remote.sendNotification === 'function') {
+      await Remote.sendNotification(entry);
+    }
+    NOTIFICATIONS.unshift(entry);
+  }
+
+  function openAdminUrlModal(id) {
+    const r = MY_REQUESTS.find(x => x.id === id);
+    if (!r) return;
+    let bg = $('#editModal');
+    if (!bg) {
+      bg = document.createElement('div');
+      bg.id = 'editModal';
+      bg.className = 'modal-bg';
+      bg.setAttribute('role', 'dialog');
+      bg.setAttribute('aria-modal', 'true');
+      document.body.appendChild(bg);
+      bg.addEventListener('click', e => { if (e.target === bg) closeEditModal(); });
+    }
+    bg.innerHTML = `<div class="modal">
+      <button class="close" data-act="close-edit" type="button" aria-label="Close">×</button>
+      <h2 style="font-size:22px;margin-top:0">${r.deliveryUrl ? 'Edit site URL' : 'Add site URL'}</h2>
+      <p class="small muted" style="margin:4px 0 14px">${esc(r.shopName)} · ${esc(KSB.needLabel(r.need))}</p>
+      <form data-form="admin-save-url" data-id="${esc(r.id)}">
+        <div class="field">
+          <label for="adm-url-input">Website / Poster URL *</label>
+          <input id="adm-url-input" name="deliveryUrl" type="url" required value="${esc(r.deliveryUrl || '')}" placeholder="https://your-shop-site.vercel.app">
+        </div>
+        <div class="field">
+          <label for="adm-url-note">Message / note to shopkeeper <span class="muted" style="font-weight:500">(optional)</span></label>
+          <input id="adm-url-note" name="adminNote" value="${esc(r.adminNote || '')}" placeholder="Your site is live! Open the link above.">
+        </div>
+        <div class="grid2" style="margin-top:16px">
+          <button class="btn ghost full" type="submit" name="mode" value="save">Save URL</button>
+          <button class="btn full" type="submit" name="mode" value="done">Save URL &amp; Done</button>
+        </div>
+      </form>
+    </div>`;
+    bg.classList.add('open');
+    const inp = $('#adm-url-input');
+    if (inp) inp.focus();
+  }
+
   function openAdminManageModal(id) {
     const r = MY_REQUESTS.find(x => x.id === id);
     if (!r) return;
@@ -2950,6 +3010,36 @@
       toast('Request submitted ✓');
       route({ keepScroll: true });
     }
+    else if (kind === 'admin-save-url') {
+      if (!isAdmin) return;
+      const id = form.dataset.id;
+      const rec = MY_REQUESTS.find(r => r.id === id);
+      if (!rec) return;
+      const deliveryUrl = String(f.deliveryUrl || '').trim();
+      const adminNote = String(f.adminNote || '').trim();
+      const markDone = !!(e.submitter && e.submitter.value === 'done');
+      const nextStatus = markDone ? 'completed' : (rec.status || 'pending');
+      if (!deliveryUrl) return toast('Enter the website or poster URL.');
+      try {
+        if (cloud && typeof Remote.updateCustomRequest === 'function') {
+          await Remote.updateCustomRequest(id, { status: nextStatus, adminNote, deliveryUrl });
+        }
+        rec.status = nextStatus;
+        rec.deliveryUrl = deliveryUrl;
+        rec.adminNote = adminNote;
+        persistMyRequests();
+        if (markDone) {
+          await notifySiteReady(rec, deliveryUrl, adminNote);
+          toast('URL saved, marked Done & shopkeeper notified ✓');
+        } else {
+          toast('URL saved ✓');
+        }
+        closeEditModal();
+        route({ keepScroll: true });
+      } catch (err) {
+        toast('Could not save URL: ' + (err.message || 'check connection'));
+      }
+    }
     else if (kind === 'admin-save-req') {
       if (!isAdmin) return;
       const id = form.dataset.id;
@@ -2961,9 +3051,15 @@
           await Remote.updateCustomRequest(id, { status, adminNote, deliveryUrl });
         }
         const rec = MY_REQUESTS.find(r => r.id === id);
+        const wasDone = rec && (rec.status === 'completed' || rec.status === 'delivered');
         if (rec) { rec.status = status; rec.adminNote = adminNote; rec.deliveryUrl = deliveryUrl; persistMyRequests(); }
+        if (rec && !wasDone && (status === 'completed' || status === 'delivered')) {
+          await notifySiteReady(rec, deliveryUrl, adminNote);
+          toast('Updated & shopkeeper notified ✓');
+        } else {
+          toast('Request updated ✓');
+        }
         closeEditModal();
-        toast('Request updated ✓');
         route({ keepScroll: true });
       } catch (err) {
         toast('Update failed: ' + (err.message || 'check connection'));
