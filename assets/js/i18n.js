@@ -691,6 +691,9 @@
     "Active Queue": "चालू कतार",
     "Completed Archive": "पूरे हुए रिकॉर्ड",
     "Administrator": "एडमिनिस्ट्रेटर",
+    "Admin account": "एडमिन खाता",
+    "Manage your admin account and language": "अपना एडमिन खाता और भाषा संभालें",
+    "Role": "भूमिका",
     "Requests": "अनुरोध",
     "Done": "पूरा",
     "Shops": "दुकानें"

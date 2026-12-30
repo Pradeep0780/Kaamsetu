@@ -839,6 +839,23 @@
                 <option value="hi"${siteLang === 'hi' ? ' selected' : ''}>हिन्दी (Hindi)</option>
               </select></div>
           </div>`;
+    if (isAdmin) {
+      return `
+        ${pageHead('Settings', 'Manage your admin account and language', '')}
+        <div class="grid-2">
+          <div class="card" id="profile-card">
+            <h3>Admin account</h3>
+            <div class="field"><label>Name</label><input value="${esc(user.name || 'Admin')}" disabled></div>
+            <div class="field"><label>Role</label><input value="Administrator" disabled></div>
+            <div class="field"><label>Sign-in email</label><input value="${esc(user.email || '')}" disabled></div>
+            <div class="field" style="margin-bottom:0"><label>Sign-in method</label><input value="${user.provider === 'google' ? 'Google' : 'Email & password'}" disabled></div>
+          </div>
+          <div class="stack">
+            ${langCard}
+          </div>
+        </div>
+        <p class="small muted" style="margin-top:18px">Legal: <a href="privacy.html" target="_blank" rel="noopener" style="text-decoration:underline">Privacy Policy</a> · <a href="terms.html" target="_blank" rel="noopener" style="text-decoration:underline">Terms of Service</a></p>`;
+    }
     return `
       ${pageHead('Settings', 'Manage your shop profile and data', '')}
       <div class="grid-2">
