@@ -131,66 +131,73 @@
 
   const quickActions = () => `
     <div class="quick-strip" role="group" aria-label="Quick actions">
-      <a class="quick-pill qp-green" href="#profit">+ Add sale</a>
-      <a class="quick-pill qp-red" href="#loss">+ Add expense</a>
-      <a class="quick-pill qp-amber" href="#lend">+ Add credit</a>
-      <a class="quick-pill qp-saffron" href="#bill">+ Make bill</a>
+      <a class="quick-pill qp-green" href="#profit"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/></svg><span>+ Add sale</span></a>
+      <a class="quick-pill qp-red" href="#loss"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="22 17 13.5 8.5 8.5 13.5 2 7"/><polyline points="16 17 22 17 22 11"/></svg><span>+ Add expense</span></a>
+      <a class="quick-pill qp-amber" href="#lend"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2"/><circle cx="12" cy="12" r="3"/></svg><span>+ Add credit</span></a>
+      <a class="quick-pill qp-saffron" href="#bill"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 2h14v20l-2.8-1.8L13.5 22 12 20.8 10.5 22 7.8 20.2 5 22z"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="9" y1="13" x2="15" y2="13"/></svg><span>+ Make bill</span></a>
     </div>`;
 
   /* ---------- charts (SVG, no libraries) ---------- */
   function miniBars(vals, labels, color, hi) {
-    const W = 300, H = 110, max = Math.max(1, ...vals.map(v => Math.abs(v)));
-    const slot = W / vals.length, bw = slot * 0.5;
+    const W = 300, H = 112, max = Math.max(1, ...vals.map(v => Math.abs(v)));
+    const slot = W / vals.length, bw = slot * 0.52;
+    const gid = 'mb_' + color.replace('#', '');
     let s = `<svg class="spark" viewBox="0 0 ${W} ${H}" role="img" aria-label="Last ${vals.length} months">`;
-    s += `<line x1="0" x2="${W}" y1="${H - 20}" y2="${H - 20}" stroke="#e8e1d3"/>`;
+    s += `<defs><linearGradient id="${gid}" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="${color}"/><stop offset="100%" stop-color="${color}" stop-opacity="0.72"/></linearGradient></defs>`;
+    s += `<line x1="0" x2="${W}" y1="${H - 22}" y2="${H - 22}" stroke="#e5dccb"/>`;
     vals.forEach((v, i) => {
-      const x = slot * i + slot / 2, h = Math.max(v ? 4 : 2, (H - 36) * Math.abs(v) / max);
-      s += `<rect x="${x - bw / 2}" y="${H - 20 - h}" width="${bw}" height="${h}" rx="5" fill="${color}" opacity="${i === hi ? 1 : 0.3}"/>`;
-      s += `<text x="${x}" y="${H - 5}" text-anchor="middle" font-size="11" font-weight="${i === hi ? 800 : 600}" fill="${i === hi ? '#1d2421' : '#7b847f'}">${labels[i]}</text>`;
+      const x = slot * i + slot / 2, h = Math.max(v ? 5 : 2, (H - 38) * Math.abs(v) / max);
+      s += `<rect x="${x - bw / 2}" y="${H - 22 - h}" width="${bw}" height="${h}" rx="6" fill="url(#${gid})" opacity="${i === hi ? 1 : 0.28}"/>`;
+      s += `<text x="${x}" y="${H - 5}" text-anchor="middle" font-size="11" font-weight="${i === hi ? 800 : 600}" fill="${i === hi ? '#18211d' : '#6f7873'}">${labels[i]}</text>`;
     });
     return s + '</svg>';
   }
 
   function groupedBars(keys, S) {
     const series = [['profit', S.map(s => s.profit)], ['loss', S.map(s => s.loss)], ['investment', S.map(s => s.invest)], ['lend', S.map(s => s.lend)]];
-    const W = 680, H = 300, P = 40, top = 14, base = H - 36;
+    const W = 680, H = 300, P = 40, top = 16, base = H - 36;
     const max = Math.max(1, ...series.flatMap(s => s[1]));
-    const slot = (W - P * 2) / keys.length, bw = slot * 0.16, gap = 3;
+    const slot = (W - P * 2) / keys.length, bw = slot * 0.165, gap = 3;
     let s = `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Month comparison">`;
+    s += `<defs>${Object.keys(COLORS).map(n => `<linearGradient id="gb_${n}" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="${COLORS[n]}"/><stop offset="100%" stop-color="${COLORS[n]}" stop-opacity="0.72"/></linearGradient>`).join('')}</defs>`;
     for (let i = 0; i <= 4; i++) {
       const y = top + (base - top) * i / 4;
-      s += `<line x1="${P - 6}" x2="${W - 8}" y1="${y}" y2="${y}" stroke="#efe9dc"/>`;
+      s += `<line x1="${P - 6}" x2="${W - 8}" y1="${y}" y2="${y}" stroke="#efe9dc" stroke-dasharray="${i === 4 ? '' : '3 4'}"/>`;
     }
     keys.forEach((k, gi) => {
       const cx = P + slot * gi + slot / 2;
       const start = cx - (series.length * (bw + gap)) / 2;
       series.forEach(([name, vals], si) => {
-        const v = vals[gi], h = Math.max(v ? 3 : 0, (base - top) * Math.abs(v) / max);
-        s += `<rect x="${start + si * (bw + gap)}" y="${base - h}" width="${bw}" height="${h}" rx="4" fill="${COLORS[name]}"><title>${LABELS[name]} · ${shortMonth(k)}: ${money(v)}</title></rect>`;
+        const v = vals[gi], h = Math.max(v ? 4 : 0, (base - top) * Math.abs(v) / max);
+        s += `<rect x="${start + si * (bw + gap)}" y="${base - h}" width="${bw}" height="${h}" rx="4.5" fill="url(#gb_${name})"><title>${LABELS[name]} · ${shortMonth(k)}: ${money(v)}</title></rect>`;
       });
-      s += `<text x="${cx}" y="${H - 12}" text-anchor="middle" font-size="12" font-weight="${gi === keys.length - 1 ? 800 : 600}" fill="${gi === keys.length - 1 ? '#1d2421' : '#7b847f'}">${shortMonth(k)}</text>`;
+      s += `<text x="${cx}" y="${H - 12}" text-anchor="middle" font-size="12" font-weight="${gi === keys.length - 1 ? 800 : 600}" fill="${gi === keys.length - 1 ? '#18211d' : '#6f7873'}">${shortMonth(k)}</text>`;
     });
     return s + '</svg>';
   }
 
   function dailyPulseChart(trend) {
-    const W = 640, H = 190, P = 28, top = 12, base = H - 28;
+    const W = 640, H = 196, P = 28, top = 14, base = H - 28;
     const max = Math.max(1, ...trend.flatMap(d => [d.revenue, d.expense]));
     const slot = (W - P * 2) / trend.length;
-    const bw = Math.max(4, slot * 0.34);
+    const bw = Math.max(4, slot * 0.35);
     let s = `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Last 14 days sales vs expenses">`;
+    s += `<defs>
+      <linearGradient id="dp_sale" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="${COLORS.profit}"/><stop offset="100%" stop-color="${COLORS.profit}" stop-opacity="0.65"/></linearGradient>
+      <linearGradient id="dp_exp" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="${COLORS.loss}"/><stop offset="100%" stop-color="${COLORS.loss}" stop-opacity="0.65"/></linearGradient>
+    </defs>`;
     for (let i = 0; i <= 3; i++) {
       const y = top + (base - top) * i / 3;
-      s += `<line x1="${P - 4}" x2="${W - 8}" y1="${y}" y2="${y}" stroke="#efe9dc"/>`;
+      s += `<line x1="${P - 4}" x2="${W - 8}" y1="${y}" y2="${y}" stroke="#efe9dc" stroke-dasharray="${i === 3 ? '' : '3 4'}"/>`;
     }
     trend.forEach((d, i) => {
       const cx = P + slot * i + slot / 2;
-      const hr = Math.max(d.revenue ? 3 : 0, (base - top) * d.revenue / max);
-      const he = Math.max(d.expense ? 3 : 0, (base - top) * d.expense / max);
-      s += `<rect x="${cx - bw - 1}" y="${base - hr}" width="${bw}" height="${hr}" rx="3" fill="${COLORS.profit}"><title>${d.date} · Sales: ${money(d.revenue)}</title></rect>`;
-      s += `<rect x="${cx + 1}" y="${base - he}" width="${bw}" height="${he}" rx="3" fill="${COLORS.loss}" opacity="0.85"><title>${d.date} · Expense: ${money(d.expense)}</title></rect>`;
+      const hr = Math.max(d.revenue ? 4 : 0, (base - top) * d.revenue / max);
+      const he = Math.max(d.expense ? 4 : 0, (base - top) * d.expense / max);
+      s += `<rect x="${cx - bw - 1}" y="${base - hr}" width="${bw}" height="${hr}" rx="3.5" fill="url(#dp_sale)"><title>${d.date} · Sales: ${money(d.revenue)}</title></rect>`;
+      s += `<rect x="${cx + 1}" y="${base - he}" width="${bw}" height="${he}" rx="3.5" fill="url(#dp_exp)"><title>${d.date} · Expense: ${money(d.expense)}</title></rect>`;
       if (i % 2 === 1 || i === trend.length - 1) {
-        s += `<text x="${cx}" y="${H - 8}" text-anchor="middle" font-size="10.5" font-weight="${i === trend.length - 1 ? 800 : 600}" fill="${i === trend.length - 1 ? '#1d2421' : '#7b847f'}">${d.label}</text>`;
+        s += `<text x="${cx}" y="${H - 8}" text-anchor="middle" font-size="10.5" font-weight="${i === trend.length - 1 ? 800 : 600}" fill="${i === trend.length - 1 ? '#18211d' : '#6f7873'}">${d.label}</text>`;
       }
     });
     return s + '</svg>';
