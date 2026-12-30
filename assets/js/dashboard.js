@@ -80,7 +80,7 @@
   const view = $('#view');
   const T = today();
 
-  const TITLES = { overview: 'Overview', profit: 'Profit', loss: 'Loss', investment: 'Investment', lend: 'Lend', bill: 'Bill', stock: 'Stock', scanner: 'Scan Bill', parties: 'Parties', reports: 'Reports', settings: 'Settings' };
+  const TITLES = { overview: 'Overview', profit: 'Profit', loss: 'Loss', investment: 'Investment', lend: 'Lend', bill: 'Bill', stock: 'Stock', scanner: 'Scan Bill', builder: 'Shop Builder', parties: 'Parties', reports: 'Reports', settings: 'Settings' };
   const COLORS = { profit: '#059669', loss: '#dc2626', investment: '#2563eb', lend: '#d97706' };
   const LABELS = { profit: 'Profit', loss: 'Loss', investment: 'Investment', lend: 'Lend' };
 
@@ -171,6 +171,21 @@
   let scanSuccess = '';
   let scanSaving = false;
   let scanTarget = 'stock'; // 'stock' | 'profit' | 'loss' | 'investment' | 'lend' | 'bill'
+
+  /* ---------- shop app builder state (browser-local) ---------- */
+  const builderKey = () => 'kaamsetu:builder:' + user.id;
+  const KSB = window.KS_BUILDER;
+  const loadBuilder = () => {
+    try {
+      const raw = JSON.parse(localStorage.getItem(builderKey()));
+      if (raw && typeof raw === 'object') return Object.assign(KSB.defaultConfig(user.shop), raw);
+    } catch (e) {}
+    return user.provider === 'guest' ? KSB.sampleConfig('sell') : KSB.defaultConfig(user.shop);
+  };
+  let BUILDER = KSB ? loadBuilder() : { shopName: user.shop || '', mode: 'sell', theme: 'emerald', uiStyle: 'modern', photos: [], items: [] };
+  let builderPreviewMode = 'mobile'; // 'mobile' | 'desktop'
+  let builderIconPick = null;        // currently selected icon for the "add item" form
+  const persistBuilder = () => { try { localStorage.setItem(builderKey(), JSON.stringify(BUILDER)); } catch (e) {} };
 
   const SCAN_TARGETS = [
     { key: 'stock', label: 'Stock', hash: '#stock' },
@@ -1088,6 +1103,137 @@
     `;
   }
 
+  /* ---------- SHOP APP BUILDER (Turn any shop into a live standalone app/website) ---------- */
+  function refreshBuilderPreview() {
+    const frame = $('#bld-preview-frame');
+    if (frame && KSB) frame.srcdoc = KSB.generateAppHtml(BUILDER);
+  }
+
+  function renderBuilder() {
+    if (!KSB) return `<div class="card"><div class="empty">Builder module unavailable.</div></div>`;
+    const isService = BUILDER.mode === 'service';
+    const iconList = isService ? KSB.SERV_ICONS : KSB.SELL_ICONS;
+    if (!builderIconPick || !iconList.includes(builderIconPick)) builderIconPick = iconList[0];
+    const items = Array.isArray(BUILDER.items) ? BUILDER.items : [];
+    const photos = Array.isArray(BUILDER.photos) ? BUILDER.photos : [];
+    return `
+      ${pageHead('Shop Builder', 'Upload shop photos, choose Selling or Service type, pick your UI color — instantly get a live app', `
+        <div class="head-actions">
+          <button class="btn ghost sm" data-act="bld-sample" data-val="sell" type="button">Kirana demo</button>
+          <button class="btn ghost sm" data-act="bld-sample" data-val="service" type="button">Salon demo</button>
+        </div>`)}
+      <div class="bld-layout">
+        <div class="stack">
+          <div class="card">
+            <div class="card-head"><h3>1. Shop details &amp; photos</h3></div>
+            <div class="grid2">
+              <div class="field"><label for="bld-name">Shop name</label><input id="bld-name" data-bld-field="shopName" value="${esc(BUILDER.shopName || '')}" placeholder="e.g. Royal Look Salon"></div>
+              <div class="field"><label for="bld-phone">WhatsApp / phone</label><input id="bld-phone" data-bld-field="phone" type="tel" value="${esc(BUILDER.phone || '')}" placeholder="9876543210"></div>
+            </div>
+            <div class="field"><label for="bld-tagline">Tagline / short intro</label><input id="bld-tagline" data-bld-field="tagline" value="${esc(BUILDER.tagline || '')}" placeholder="What makes your shop special?"></div>
+            <div class="grid2">
+              <div class="field"><label for="bld-addr">Address</label><input id="bld-addr" data-bld-field="address" value="${esc(BUILDER.address || '')}" placeholder="Market road, city"></div>
+              <div class="field"><label for="bld-hours">Opening hours</label><input id="bld-hours" data-bld-field="hours" value="${esc(BUILDER.hours || '')}" placeholder="9 AM – 9 PM"></div>
+            </div>
+            <div class="field" style="margin-bottom:8px">
+              <label>Shop photos <span class="muted" style="font-weight:500">(${photos.length}/4)</span></label>
+              <div class="bld-photo-row">
+                ${photos.map((src, i) => `<div class="bld-thumb"><img src="${src}" alt="Shop photo ${i + 1}"><button type="button" data-act="bld-del-photo" data-idx="${i}" aria-label="Remove photo">×</button></div>`).join('')}
+                ${photos.length < 4 ? `<label class="bld-upload-tile file-btn">+ Add photo<input id="bld-photo-input" type="file" accept="image/*" multiple hidden></label>` : ''}
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><h3>2. What type of business?</h3></div>
+            <div class="bld-mode-grid">
+              <button class="bld-mode-card ${!isService ? 'active' : ''}" data-act="bld-mode" data-val="sell" type="button">
+                <span class="bld-mode-ico">🛍️</span>
+                <b>Selling Store</b>
+                <span class="small muted">Add products with icons, prices &amp; WhatsApp cart ordering</span>
+              </button>
+              <button class="bld-mode-card ${isService ? 'active' : ''}" data-act="bld-mode" data-val="service" type="button">
+                <span class="bld-mode-ico">✂️</span>
+                <b>Service Shop</b>
+                <span class="small muted">Salon, parlour, repair — list features, services &amp; booking</span>
+              </button>
+            </div>
+            <div class="field" style="margin-top:14px;margin-bottom:0">
+              <label for="bld-features">${isService ? 'Shop features &amp; highlights' : 'Store highlights'} <span class="muted" style="font-weight:500">(comma-separated)</span></label>
+              <input id="bld-features" data-bld-field="features" value="${esc(BUILDER.features || '')}" placeholder="${isService ? 'AC Cabin, Home Service, Experienced Staff…' : 'Home Delivery, Best Price, Fresh Stock…'}">
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <h3>3. ${isService ? 'Add services' : 'Add products / items'}</h3>
+              <span class="small muted">${items.length} added</span>
+            </div>
+            <form data-form="bld-add-item" class="bld-item-form">
+              <div class="bld-icon-picker" role="group" aria-label="Choose icon">
+                ${iconList.map(ico => `<button type="button" class="bld-ico-btn ${builderIconPick === ico ? 'active' : ''}" data-act="bld-pick-icon" data-val="${ico}">${ico}</button>`).join('')}
+              </div>
+              <div class="grid2">
+                <div class="field"><label for="bld-it-name">${isService ? 'Service name' : 'Item name'}</label><input id="bld-it-name" name="name" required placeholder="${isService ? 'e.g. Haircut' : 'e.g. Basmati Rice 5kg'}"></div>
+                <div class="field"><label for="bld-it-price">Price (₹)</label><input id="bld-it-price" name="price" type="number" min="0" step="1" required placeholder="0"></div>
+              </div>
+              <div class="grid2">
+                <div class="field" style="margin-bottom:0"><label for="bld-it-meta">${isService ? 'Duration / note' : 'Unit / size'}</label><input id="bld-it-meta" name="meta" placeholder="${isService ? 'e.g. 30 min' : 'e.g. 1kg, pack'}"></div>
+                <div class="field" style="margin-bottom:0;display:flex;align-items:flex-end"><button class="btn full" type="submit">${isService ? '+ Add service' : '+ Add product'}</button></div>
+              </div>
+            </form>
+            ${items.length ? `<div class="bld-items-list">
+              ${items.map((it, idx) => `<div class="bld-item-row">
+                <span class="bld-item-ico">${esc(it.icon || (isService ? '✂️' : '🛍️'))}</span>
+                <div class="bld-item-info"><b>${esc(it.name)}</b><span class="small muted">${money(it.price)}${it.meta ? ' · ' + esc(it.meta) : ''}</span></div>
+                <button class="btn ghost sm" data-act="bld-del-item" data-idx="${idx}" type="button" aria-label="Remove">×</button>
+              </div>`).join('')}
+            </div>` : `<div class="empty" style="margin-top:12px;padding:16px">Add your first ${isService ? 'service' : 'product'} above, or tap a demo button at the top.</div>`}
+          </div>
+
+          <div class="card">
+            <div class="card-head"><h3>4. Choose UI style &amp; color</h3></div>
+            <div class="field">
+              <label>Color theme</label>
+              <div class="bld-swatches">
+                ${KSB.THEMES.map(t => `<button type="button" class="bld-swatch ${BUILDER.theme === t.key ? 'active' : ''}" data-act="bld-theme" data-val="${t.key}">
+                  <i style="background:${t.primary}"></i><span>${t.name}</span>
+                </button>`).join('')}
+              </div>
+            </div>
+            <div class="field" style="margin-bottom:0">
+              <label>UI style</label>
+              <div class="bld-style-grid">
+                ${KSB.UI_STYLES.map(s => `<button type="button" class="bld-style-card ${BUILDER.uiStyle === s.key ? 'active' : ''}" data-act="bld-style" data-val="${s.key}">
+                  <b>${s.name}</b><span class="small muted">${s.desc}</span>
+                </button>`).join('')}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="bld-preview-col">
+          <div class="card bld-preview-card">
+            <div class="card-head">
+              <h3>Live App Preview</h3>
+              <div class="bld-vp-toggle">
+                <button class="btn sm ${builderPreviewMode === 'mobile' ? '' : 'ghost'}" data-act="bld-vp" data-val="mobile" type="button">Phone</button>
+                <button class="btn sm ${builderPreviewMode === 'desktop' ? '' : 'ghost'}" data-act="bld-vp" data-val="desktop" type="button">Desktop</button>
+              </div>
+            </div>
+            <div class="bld-frame-wrap ${builderPreviewMode}">
+              <iframe id="bld-preview-frame" title="Live shop app preview" sandbox="allow-scripts allow-popups"></iframe>
+            </div>
+            <div class="bld-export-bar">
+              <button class="btn" data-act="bld-download" type="button">Download App (HTML)</button>
+              <button class="btn ghost" data-act="bld-open-tab" type="button">Open full screen</button>
+            </div>
+            <p class="small muted" style="margin:10px 0 0">Downloads as a single standalone file with your photos, ${isService ? 'services' : 'products'}, colors &amp; WhatsApp ${isService ? 'booking' : 'ordering'} ready to share.</p>
+          </div>
+        </div>
+      </div>`;
+  }
+
   /* ---------- PARTIES (Customers & Suppliers Directory) ---------- */
   function renderParties() {
     const all = buildParties(D.loans, BILLS, T);
@@ -1348,7 +1494,7 @@
       : `Loss on this sale: −${money(Math.abs(profit))} (${pct}% margin)`;
   }
 
-  const PAGES = { overview: renderOverview, profit: renderProfit, loss: renderLoss, investment: renderInvestment, lend: renderLend, bill: renderBillPage, stock: renderStock, scanner: renderScanner, parties: renderParties, reports: renderReports, settings: renderSettings };
+  const PAGES = { overview: renderOverview, profit: renderProfit, loss: renderLoss, investment: renderInvestment, lend: renderLend, bill: renderBillPage, stock: renderStock, scanner: renderScanner, builder: renderBuilder, parties: renderParties, reports: renderReports, settings: renderSettings };
 
   /* ---------- shell ---------- */
   function paintShell() {
@@ -1397,11 +1543,18 @@
     view.innerHTML = PAGES[page]();
     if (window.KAAMSETU_VOICE && window.KAAMSETU_VOICE.enhance) window.KAAMSETU_VOICE.enhance(view);
     if (page === 'bill' && !viewingBill) recomputeBill();
+    if (page === 'builder') refreshBuilderPreview();
     if (!keepScroll) window.scrollTo({ top: 0 });
   }
 
   /* ---------- events ---------- */
   document.addEventListener('input', e => {
+    if (e.target.dataset && e.target.dataset.bldField) {
+      BUILDER[e.target.dataset.bldField] = e.target.value;
+      persistBuilder();
+      refreshBuilderPreview();
+      return;
+    }
     if (e.target.dataset && e.target.dataset.scanField != null) {
       const idx = Number(e.target.dataset.scanIdx);
       const field = e.target.dataset.scanField;
@@ -1445,6 +1598,21 @@
   });
 
   document.addEventListener('change', async e => {
+    if (e.target.id === 'bld-photo-input' && e.target.files && e.target.files.length) {
+      const files = Array.from(e.target.files);
+      e.target.value = '';
+      if (!Array.isArray(BUILDER.photos)) BUILDER.photos = [];
+      for (const file of files) {
+        if (BUILDER.photos.length >= 4) break;
+        try {
+          const res = await compressImageFile(file);
+          BUILDER.photos.push(res.dataUrl);
+        } catch (err) { toast(err.message || 'Could not add photo.'); }
+      }
+      persistBuilder();
+      route({ keepScroll: true });
+      return;
+    }
     if ((e.target.id === 'scan-file-cam' || e.target.id === 'scan-file-gal') && e.target.files && e.target.files[0]) {
       const file = e.target.files[0];
       e.target.value = '';
@@ -1546,6 +1714,67 @@
     else if (act === 'stock-low-toggle') {
       stockLowOnly = !stockLowOnly;
       route({ keepScroll: true });
+    }
+    else if (act === 'bld-sample') {
+      if (!KSB) return;
+      BUILDER = KSB.sampleConfig(el.dataset.val === 'service' ? 'service' : 'sell');
+      builderIconPick = null;
+      persistBuilder();
+      toast(el.dataset.val === 'service' ? 'Salon demo loaded ✓' : 'Kirana demo loaded ✓');
+      route({ keepScroll: true });
+    }
+    else if (act === 'bld-mode') {
+      BUILDER.mode = el.dataset.val === 'service' ? 'service' : 'sell';
+      builderIconPick = null;
+      persistBuilder();
+      route({ keepScroll: true });
+    }
+    else if (act === 'bld-theme') {
+      BUILDER.theme = el.dataset.val || 'emerald';
+      persistBuilder();
+      route({ keepScroll: true });
+    }
+    else if (act === 'bld-style') {
+      BUILDER.uiStyle = el.dataset.val || 'modern';
+      persistBuilder();
+      route({ keepScroll: true });
+    }
+    else if (act === 'bld-vp') {
+      builderPreviewMode = el.dataset.val === 'desktop' ? 'desktop' : 'mobile';
+      route({ keepScroll: true });
+    }
+    else if (act === 'bld-pick-icon') {
+      builderIconPick = el.dataset.val;
+      $$('.bld-ico-btn').forEach(b => b.classList.toggle('active', b.dataset.val === builderIconPick));
+    }
+    else if (act === 'bld-del-item') {
+      const idx = Number(el.dataset.idx);
+      if (Array.isArray(BUILDER.items) && idx >= 0 && idx < BUILDER.items.length) {
+        BUILDER.items.splice(idx, 1);
+        persistBuilder();
+        route({ keepScroll: true });
+      }
+    }
+    else if (act === 'bld-del-photo') {
+      const idx = Number(el.dataset.idx);
+      if (Array.isArray(BUILDER.photos) && idx >= 0 && idx < BUILDER.photos.length) {
+        BUILDER.photos.splice(idx, 1);
+        persistBuilder();
+        route({ keepScroll: true });
+      }
+    }
+    else if (act === 'bld-download') {
+      if (!KSB) return;
+      const slug = String(BUILDER.shopName || 'my-shop').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'my-shop';
+      downloadFile(KSB.generateAppHtml(BUILDER), `${slug}-app.html`, 'text/html;charset=utf-8');
+      toast('App HTML downloaded ✓');
+    }
+    else if (act === 'bld-open-tab') {
+      if (!KSB) return;
+      const blob = new Blob([KSB.generateAppHtml(BUILDER)], { type: 'text/html;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      window.open(url, '_blank', 'noopener');
+      setTimeout(() => URL.revokeObjectURL(url), 10000);
     }
     else if (act === 'open-scanner') {
       const nextTarget = el.dataset.target || 'stock';
@@ -2023,6 +2252,20 @@
       BILLS.push(bill);
       save(); persistBills(); viewingBill = bill.id;
       toast('Bill saved ✓'); route();
+    }
+    else if (kind === 'bld-add-item') {
+      const name = String(f.name || '').trim();
+      if (!name) return toast('Enter a name.');
+      if (!Array.isArray(BUILDER.items)) BUILDER.items = [];
+      BUILDER.items.push({
+        name,
+        price: Math.max(0, Number(f.price) || 0),
+        meta: String(f.meta || '').trim(),
+        icon: builderIconPick || (BUILDER.mode === 'service' ? '✂️' : '🛍️')
+      });
+      persistBuilder();
+      toast(BUILDER.mode === 'service' ? 'Service added ✓' : 'Product added ✓');
+      route({ keepScroll: true });
     }
     else if (kind === 'profile') {
       const name = f.name.trim(), shop = f.shop.trim(), gst = (f.gst || '').trim().toUpperCase();

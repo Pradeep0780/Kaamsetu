@@ -3,7 +3,7 @@
    Strategy: precache the static shell on install; navigations fall back to
    the cached landing page when the network is unavailable; same-origin
    static assets are served cache-first. Never caches API calls. */
-const CACHE = 'kaamsetu-shell-v15';
+const CACHE = 'kaamsetu-shell-v16';
 const SHELL = [
   '/',
   '/index.html',
@@ -18,6 +18,7 @@ const SHELL = [
   '/assets/js/config.js',
   '/assets/js/core.js',
   '/assets/js/landing.js',
+  '/assets/js/builder.js',
   '/assets/js/dashboard.js',
   '/assets/img/kaamsetu-mark.png',
   '/assets/img/kaamsetu-logo.png',

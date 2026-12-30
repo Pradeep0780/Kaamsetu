@@ -897,7 +897,49 @@ footer{background:#fff}
 .scan-target-pills{display:flex;flex-wrap:wrap;gap:6px}
 .qp-blue{background:linear-gradient(135deg,#eff6ff 0%,#dbeafe 100%);color:#1d4ed8;border-color:#bfdbfe}
 .qp-blue:hover{border-color:#93c5fd;box-shadow:0 6px 16px rgba(37,99,235,.14)}
+/* Shop App Builder */
+.bld-layout{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(320px,.95fr);gap:18px;align-items:start}
+.bld-preview-col{position:sticky;top:16px}
+.bld-photo-row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.bld-thumb{position:relative;width:78px;height:78px;border-radius:12px;overflow:hidden;border:1px solid var(--line);background:#f8fafc}
+.bld-thumb img{width:100%;height:100%;object-fit:cover}
+.bld-thumb button{position:absolute;top:3px;right:3px;width:22px;height:22px;border:none;border-radius:999px;background:rgba(15,23,42,.75);color:#fff;font-size:14px;line-height:1;cursor:pointer;display:grid;place-items:center}
+.bld-upload-tile{width:78px;height:78px;border-radius:12px;border:2px dashed #cbd5e1;display:grid;place-items:center;font-size:12px;font-weight:700;color:#475569;text-align:center;cursor:pointer;background:#f8fafc;padding:4px}
+.bld-upload-tile:hover{border-color:#059669;color:#059669;background:#ecfdf5}
+.bld-mode-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.bld-mode-card{text-align:left;padding:14px;border-radius:14px;border:1px solid var(--line);background:#fff;cursor:pointer;display:flex;flex-direction:column;gap:4px;font:inherit;transition:border-color .16s ease,box-shadow .16s ease,background .16s ease}
+.bld-mode-card:hover{border-color:#94a3b8}
+.bld-mode-card.active{border-color:#059669;background:#ecfdf5;box-shadow:0 0 0 3px rgba(5,150,105,.12)}
+.bld-mode-ico{font-size:22px;line-height:1}
+.bld-icon-picker{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.bld-ico-btn{width:36px;height:36px;border-radius:10px;border:1px solid var(--line);background:#fff;font-size:18px;cursor:pointer;display:grid;place-items:center;transition:transform .12s ease,border-color .12s ease}
+.bld-ico-btn:hover{transform:translateY(-1px)}
+.bld-ico-btn.active{border-color:#059669;background:#ecfdf5;box-shadow:0 0 0 2px rgba(5,150,105,.18)}
+.bld-items-list{margin-top:12px;display:flex;flex-direction:column;gap:8px}
+.bld-item-row{display:flex;align-items:center;gap:10px;padding:8px 10px;border:1px solid var(--line);border-radius:12px;background:#f8fafc}
+.bld-item-ico{width:34px;height:34px;border-radius:10px;background:#fff;border:1px solid var(--line);display:grid;place-items:center;font-size:18px;flex:0 0 34px}
+.bld-item-info{display:flex;flex-direction:column;flex:1;min-width:0}
+.bld-item-info b{font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bld-swatches{display:flex;flex-wrap:wrap;gap:8px}
+.bld-swatch{display:inline-flex;align-items:center;gap:7px;padding:7px 12px;border-radius:999px;border:1px solid var(--line);background:#fff;cursor:pointer;font:inherit;font-size:13px;font-weight:600}
+.bld-swatch i{width:14px;height:14px;border-radius:999px;display:block}
+.bld-swatch.active{border-color:#059669;background:#ecfdf5;box-shadow:0 0 0 2px rgba(5,150,105,.14)}
+.bld-style-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.bld-style-card{text-align:left;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:#fff;cursor:pointer;font:inherit;display:flex;flex-direction:column;gap:2px}
+.bld-style-card.active{border-color:#059669;background:#ecfdf5;box-shadow:0 0 0 2px rgba(5,150,105,.14)}
+.bld-vp-toggle{display:flex;gap:6px}
+.bld-frame-wrap{background:#e2e8f0;border-radius:16px;padding:10px;display:flex;justify-content:center;border:1px solid var(--line)}
+.bld-frame-wrap iframe{border:none;border-radius:12px;background:#fff;height:560px;box-shadow:0 10px 28px rgba(15,23,42,.12);transition:width .2s ease}
+.bld-frame-wrap.mobile iframe{width:340px;max-width:100%}
+.bld-frame-wrap.desktop iframe{width:100%}
+.bld-export-bar{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}
+@media (max-width:1024px){
+  .bld-layout{grid-template-columns:1fr}
+  .bld-preview-col{position:static}
+}
 @media (max-width:640px){
+  .bld-mode-grid,.bld-style-grid{grid-template-columns:1fr}
+  .bld-export-bar .btn{width:100%;justify-content:center}
   .scan-drop{padding:22px 14px}
   .scan-actions .btn{width:100%;justify-content:center}
   .scan-save-bar .btn{width:100%;justify-content:center}

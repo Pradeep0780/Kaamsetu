@@ -588,11 +588,42 @@
     "Saved to Loss ✓": "नुकसान में सेव हो गया ✓",
     "Saved to Investment ✓": "निवेश में सेव हो गया ✓",
     "Saved to Lend ✓": "उधार में सेव हो गया ✓",
-    "Bill created ✓": "बिल बन गया ✓"
+    "Bill created ✓": "बिल बन गया ✓",
+
+    // Shop App Builder
+    "Shop Builder": "शॉप बिल्डर",
+    "Upload shop photos, choose Selling or Service type, pick your UI color — instantly get a live app": "दुकान की फोटो डालें, सेलिंग या सर्विस चुनें और मनपसंद रंग चुनें — तुरंत लाइव ऐप बन जाएगा",
+    "Kirana demo": "किराना डेमो",
+    "Salon demo": "सैलून डेमो",
+    "1. Shop details & photos": "1. दुकान की जानकारी और फोटो",
+    "Shop photos": "दुकान की फोटो",
+    "+ Add photo": "+ फोटो जोड़ें",
+    "Tagline / short intro": "टैगलाइन / छोटा परिचय",
+    "Opening hours": "खुलने का समय",
+    "2. What type of business?": "2. आपकी दुकान किस तरह की है?",
+    "Selling Store": "सामान बेचने की दुकान",
+    "Add products with icons, prices & WhatsApp cart ordering": "आइकन और दाम के साथ सामान जोड़ें और व्हाट्सऐप ऑर्डर पाएँ",
+    "Service Shop": "सर्विस वाली दुकान",
+    "Salon, parlour, repair — list features, services & booking": "सैलून, पार्लर, रिपेयर — फीचर्स, सेवाएँ और बुकिंग दिखाएँ",
+    "3. Add products / items": "3. सामान जोड़ें",
+    "3. Add services": "3. सेवाएँ जोड़ें",
+    "Service name": "सेवा का नाम",
+    "+ Add service": "+ सेवा जोड़ें",
+    "+ Add product": "+ सामान जोड़ें",
+    "4. Choose UI style & color": "4. UI स्टाइल और रंग चुनें",
+    "Color theme": "रंग थीम",
+    "UI style": "UI स्टाइल",
+    "Live App Preview": "लाइव ऐप प्रिव्यू",
+    "Desktop": "डेस्कटॉप",
+    "Download App (HTML)": "ऐप डाउनलोड करें (HTML)",
+    "Open full screen": "पूरी स्क्रीन में खोलें",
+    "Product added ✓": "सामान जुड़ गया ✓",
+    "Service added ✓": "सेवा जुड़ गई ✓",
+    "App HTML downloaded ✓": "ऐप HTML डाउनलोड हो गया ✓"
   };
 
   /* ---------- regex rules for interpolated strings ---------- */
-  const PFX = { Profit: "मुनाफ़ा", Loss: "नुकसान", Investment: "निवेश", Lend: "उधार", Overview: "सारांश", Settings: "सेटिंग्स", Bill: "बिल", Stock: "स्टॉक", "Scan Bill": "बिल स्कैन करें", Parties: "पार्टी", Reports: "रिपोर्ट" };
+  const PFX = { Profit: "मुनाफ़ा", Loss: "नुकसान", Investment: "निवेश", Lend: "उधार", Overview: "सारांश", Settings: "सेटिंग्स", Bill: "बिल", Stock: "स्टॉक", "Scan Bill": "बिल स्कैन करें", "Shop Builder": "शॉप बिल्डर", Parties: "पार्टी", Reports: "रिपोर्ट" };
   const RULES = [
     [/^([▲▼] \d+%) vs (.+)$/, "$1 बनाम $2"],
     [/^Same as (.+)$/, "$1 जैसा ही"],
