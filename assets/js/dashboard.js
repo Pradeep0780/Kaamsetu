@@ -895,9 +895,38 @@
         </div>
         <p class="small muted" style="margin-top:18px">Legal: <a href="privacy.html" target="_blank" rel="noopener" style="text-decoration:underline">Privacy Policy</a> · <a href="terms.html" target="_blank" rel="noopener" style="text-decoration:underline">Terms of Service</a></p>`;
     }
+    const unreadNotifs = unreadNotifCount();
+    const toneBadge = t => t === 'good' ? 'b-good' : t === 'warn' ? 'b-warn' : 'b-info';
+    const toneLabel = t => t === 'good' ? 'Update' : t === 'warn' ? 'Important' : 'Notice';
+    const notifCard = `<div class="card" id="notifications-card" style="margin-top:18px">
+      <div class="card-head">
+        <div>
+          <h3>Notifications</h3>
+          <p class="small muted" style="margin:2px 0 0">Messages and announcements from Kaamsetu${unreadNotifs ? ` · ${unreadNotifs} unread` : ''}</p>
+        </div>
+        <div class="head-actions">
+          ${unreadNotifs ? `<button class="btn sm" data-act="notif-mark-all" type="button">Mark all read (${unreadNotifs})</button>` : ''}
+          <button class="btn ghost sm" data-act="notif-refresh" type="button">↻ Refresh</button>
+        </div>
+      </div>
+      ${NOTIFICATIONS.length ? `<div class="notif-list">
+        ${NOTIFICATIONS.map(n => {
+          const isUnread = !readNotifIds.has(n.id);
+          const cls = `notif-card tone-${n.tone === 'good' ? 'good' : n.tone === 'warn' ? 'warn' : 'info'}${isUnread ? ' unread' : ''}`;
+          return `<article class="${cls}">
+            <div class="notif-head">
+              <h4 class="notif-title">${isUnread ? '<span class="notif-dot" aria-label="Unread"></span>' : ''}${esc(n.title)} <span class="badge ${toneBadge(n.tone)}">${esc(toneLabel(n.tone))}</span></h4>
+              <span class="small muted">${esc(admDateTime(n.createdAt))}</span>
+            </div>
+            <p class="notif-body">${esc(n.body)}</p>
+          </article>`;
+        }).join('')}
+      </div>` : '<div class="empty">No notifications right now. Messages from Kaamsetu will appear here.</div>'}
+    </div>`;
     return `
-      ${pageHead('Settings', 'Manage your shop profile and data', '')}
-      <div class="grid-2">
+      ${pageHead('Settings', 'Manage your shop profile, notifications, and data', '')}
+      ${notifCard}
+      <div class="grid-2" style="margin-top:18px">
         <div class="card" id="profile-card">
           <h3>Shop profile</h3>
           <form data-form="profile">

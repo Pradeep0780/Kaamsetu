@@ -978,22 +978,7 @@ footer{background:#fff}
   .scan-save-bar .btn{width:100%;justify-content:center}
 }
 
-/* One-way Notifications (Admin -> Shopkeepers) */
-.topbar{display:flex;align-items:flex-end;justify-content:space-between;gap:12px}
-.notif-bell{
-  position:relative;width:42px;height:42px;flex:0 0 42px;
-  border-radius:12px;border:1px solid var(--line);background:#fff;color:var(--ink);
-  display:grid;place-items:center;cursor:pointer;
-  box-shadow:0 2px 8px rgba(15,23,42,.05);
-  transition:border-color .16s ease,background .16s ease,transform .12s ease;
-}
-.notif-bell:hover{border-color:#059669;background:#ecfdf5;color:#059669;transform:translateY(-1px)}
-.notif-badge{
-  position:absolute;top:-5px;right:-5px;min-width:19px;height:19px;padding:0 5px;
-  border-radius:999px;background:#dc2626;color:#fff;
-  font-size:11px;font-weight:800;line-height:19px;text-align:center;
-  box-shadow:0 2px 6px rgba(220,38,38,.4);
-}
+/* One-way Notifications (Admin -> Shopkeepers, shown inside Settings) */
 .notif-list{display:flex;flex-direction:column;gap:12px}
 .notif-card{
   border:1px solid var(--line);border-left:4px solid #2563eb;
