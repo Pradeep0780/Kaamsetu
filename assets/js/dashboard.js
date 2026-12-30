@@ -1225,10 +1225,11 @@
               <iframe id="bld-preview-frame" title="Live shop app preview" sandbox="allow-scripts allow-popups"></iframe>
             </div>
             <div class="bld-export-bar">
-              <button class="btn" data-act="bld-download" type="button">Download App (HTML)</button>
+              <button class="btn" data-act="bld-download" type="button">Download index.html</button>
+              <button class="btn ghost" data-act="bld-copy-html" type="button">Copy HTML</button>
               <button class="btn ghost" data-act="bld-open-tab" type="button">Open full screen</button>
             </div>
-            <p class="small muted" style="margin:10px 0 0">Downloads as a single standalone file with your photos, ${isService ? 'services' : 'products'}, colors &amp; WhatsApp ${isService ? 'booking' : 'ordering'} ready to share.</p>
+            <p class="small muted" style="margin:10px 0 0">Ready to deploy: drop <code>index.html</code> onto Vercel, Netlify Drop, or GitHub Pages. Includes your photos, ${isService ? 'services' : 'products'}, colors &amp; WhatsApp ${isService ? 'booking' : 'ordering'}.</p>
           </div>
         </div>
       </div>`;
@@ -1765,9 +1766,18 @@
     }
     else if (act === 'bld-download') {
       if (!KSB) return;
-      const slug = String(BUILDER.shopName || 'my-shop').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'my-shop';
-      downloadFile(KSB.generateAppHtml(BUILDER), `${slug}-app.html`, 'text/html;charset=utf-8');
-      toast('App HTML downloaded ✓');
+      downloadFile(KSB.generateAppHtml(BUILDER), 'index.html', 'text/html;charset=utf-8');
+      toast('index.html downloaded — ready to deploy ✓');
+    }
+    else if (act === 'bld-copy-html') {
+      if (!KSB) return;
+      const html = KSB.generateAppHtml(BUILDER);
+      try {
+        await navigator.clipboard.writeText(html);
+        toast('HTML copied ✓');
+      } catch (err) {
+        toast('Could not copy automatically — use Download index.html instead.');
+      }
     }
     else if (act === 'bld-open-tab') {
       if (!KSB) return;

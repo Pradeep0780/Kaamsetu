@@ -120,12 +120,19 @@
       icon: String(it.icon || (isService ? '✂️' : '🛍️'))
     }))).replace(/</g, '\\u003c');
 
+    const favEmoji = isService ? '✂️' : '🛍️';
     return `<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${shop}</title>
+<meta name="description" content="${tagline}">
+<meta name="theme-color" content="${theme.primary}">
+<meta property="og:title" content="${shop}">
+<meta property="og:description" content="${tagline}">
+<meta property="og:type" content="website">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>${favEmoji}</text></svg>">
 <style>
   *{box-sizing:border-box}
   body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:#f8fafc;color:#0f172a;line-height:1.45;padding-bottom:88px}

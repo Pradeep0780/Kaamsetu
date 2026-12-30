@@ -83,11 +83,12 @@ module.exports = async function handler(req, res) {
   }
 
   const body = parseBody(req);
-  if (!body || !body.image) {
+  const rawImage = body && (body.imageBase64 || body.image);
+  if (!rawImage) {
     return res.status(400).json({ error: 'Please upload an image.' });
   }
 
-  let base64 = String(body.image).trim();
+  let base64 = String(rawImage).trim();
   let mimeType = String(body.mimeType || 'image/jpeg').trim().toLowerCase();
 
   // Strip optional data URL prefix if client sent one
