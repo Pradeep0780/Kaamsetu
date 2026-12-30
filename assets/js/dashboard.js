@@ -1118,17 +1118,14 @@
             <div class="card-head"><h3>1. What do you want us to build?</h3></div>
             <div class="req-need-grid" role="group" aria-label="Order type">
               <button class="bld-mode-card ${REQ.need === 'both' ? 'active' : ''}" data-act="req-need" data-val="both" type="button">
-                <span class="bld-mode-ico">🚀</span>
                 <b>Website + Poster</b>
                 <span class="small muted">Both built for your shop</span>
               </button>
               <button class="bld-mode-card ${REQ.need === 'website' ? 'active' : ''}" data-act="req-need" data-val="website" type="button">
-                <span class="bld-mode-ico">🌐</span>
                 <b>Website Only</b>
                 <span class="small muted">Online shop or booking page</span>
               </button>
               <button class="bld-mode-card ${REQ.need === 'poster' ? 'active' : ''}" data-act="req-need" data-val="poster" type="button">
-                <span class="bld-mode-ico">🖼️</span>
                 <b>Poster Only</b>
                 <span class="small muted">Social media or print poster</span>
               </button>
