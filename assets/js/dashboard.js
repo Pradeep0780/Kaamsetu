@@ -80,7 +80,7 @@
   const view = $('#view');
   const T = today();
 
-  const TITLES = { overview: 'Overview', profit: 'Profit', loss: 'Loss', investment: 'Investment', lend: 'Lend', bill: 'Bill', stock: 'Stock', scanner: 'Scan Bill', builder: 'Shop Builder', parties: 'Parties', reports: 'Reports', settings: 'Settings' };
+  const TITLES = { overview: 'Overview', profit: 'Profit', loss: 'Loss', investment: 'Investment', lend: 'Lend', bill: 'Bill', scanner: 'Scan Bill', builder: 'Shop Builder', reports: 'Reports', notifications: 'Notifications', admin: 'Admin Panel', 'admin-pending': 'Pending Orders', 'admin-completed': 'Completed Orders', 'admin-shops': 'Shopkeepers', 'admin-messages': 'Messages', settings: 'Settings' };
   const COLORS = { profit: '#059669', loss: '#dc2626', investment: '#2563eb', lend: '#d97706' };
   const LABELS = { profit: 'Profit', loss: 'Loss', investment: 'Investment', lend: 'Lend' };
 
@@ -247,7 +247,6 @@
   }
 
   const SCAN_TARGETS = [
-    { key: 'stock', label: 'Stock', hash: '#stock' },
     { key: 'profit', label: 'Profit', hash: '#profit' },
     { key: 'loss', label: 'Loss', hash: '#loss' },
     { key: 'investment', label: 'Investment', hash: '#investment' },
@@ -278,7 +277,7 @@
       <a class="quick-pill qp-red" href="#loss"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="22 17 13.5 8.5 8.5 13.5 2 7"/><polyline points="16 17 22 17 22 11"/></svg><span>+ Add expense</span></a>
       <a class="quick-pill qp-amber" href="#lend"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2"/><circle cx="12" cy="12" r="3"/></svg><span>+ Add credit</span></a>
       <a class="quick-pill qp-saffron" href="#bill"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 2h14v20l-2.8-1.8L13.5 22 12 20.8 10.5 22 7.8 20.2 5 22z"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="9" y1="13" x2="15" y2="13"/></svg><span>+ Make bill</span></a>
-      <button class="quick-pill qp-blue" data-act="open-scanner" data-target="stock" type="button"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg><span>Scan Bill</span></button>
+      <button class="quick-pill qp-blue" data-act="open-scanner" data-target="profit" type="button"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg><span>Scan Bill</span></button>
     </div>`;
 
   /* ---------- charts (SVG, no libraries) ---------- */
@@ -1967,7 +1966,7 @@
             </table>
           </div>
           <div class="card">
-            <div class="card-head"><h3>Credit Aging</h3><a class="link-btn" href="#parties">Open Parties</a></div>
+            <div class="card-head"><h3>Credit Aging</h3><a class="link-btn" href="#lend">Open Lend</a></div>
             <div class="aging-grid">
               <div class="aging-box a-fresh"><span>0–30 days</span><b>${money(aging.d0_30)}</b></div>
               <div class="aging-box a-mid"><span>31–60 days</span><b>${money(aging.d31_60)}</b></div>
@@ -1991,8 +1990,6 @@
             <button class="btn ghost sm" data-act="csv-expenses" type="button">↓ Expenses CSV</button>
             <button class="btn ghost sm" data-act="csv-investments" type="button">↓ Investments CSV</button>
             <button class="btn ghost sm" data-act="csv-loans" type="button">↓ Credit CSV</button>
-            <button class="btn ghost sm" data-act="csv-stock" type="button">↓ Stock CSV</button>
-            <button class="btn ghost sm" data-act="csv-parties" type="button">↓ Parties CSV</button>
           </div>
         </div>
       </div>`;
@@ -2498,14 +2495,14 @@
       }
     }
     else if (act === 'open-scanner') {
-      const nextTarget = el.dataset.target || 'stock';
+      const nextTarget = el.dataset.target || 'profit';
       if (SCAN_TARGETS.some(t => t.key === nextTarget)) scanTarget = nextTarget;
       scanSuccess = '';
       if ((location.hash || '').slice(1) === 'scanner') route();
       else location.hash = 'scanner';
     }
     else if (act === 'scan-target') {
-      const nextTarget = el.dataset.val || 'stock';
+      const nextTarget = el.dataset.val || 'profit';
       if (SCAN_TARGETS.some(t => t.key === nextTarget)) {
         scanTarget = nextTarget;
         scanSuccess = '';
