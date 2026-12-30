@@ -775,6 +775,31 @@ footer{background:#fff}
   .report-sheet{position:static;display:grid;grid-template-columns:1fr 1fr;gap:14px}
 }
 
+/* ---------- Today's Galla, Monthly Profit Goal & Credit Aging ---------- */
+.galla-card{background:linear-gradient(160deg,#f0fdf4 0%,#ffffff 65%)}
+.galla-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:14px}
+.galla-stat{background:#fff;border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.galla-stat span{display:block;font-size:12px;color:var(--muted);font-weight:600;margin-bottom:2px}
+.galla-stat b{font-size:16px;font-variant-numeric:tabular-nums}
+.galla-net{display:flex;justify-content:space-between;align-items:center;padding-top:12px;border-top:1px solid var(--line);font-weight:700;font-size:15px}
+.galla-net b{font-family:var(--font-display);font-size:22px;letter-spacing:-.02em}
+.goal-card{background:linear-gradient(160deg,#eff6ff 0%,#ffffff 65%)}
+.goal-nums{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.goal-nums b{font-family:var(--font-display);font-size:28px;letter-spacing:-.03em;color:var(--ink)}
+.goal-bar{height:12px;border-radius:999px;background:#e2e8f0;overflow:hidden}
+.goal-bar>span{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,#059669,#10b981);transition:width .5s var(--ease)}
+.aging-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.aging-box{border-radius:10px;padding:12px;border:1px solid var(--line);text-align:center}
+.aging-box span{display:block;font-size:12px;font-weight:600;margin-bottom:4px;color:var(--ink-2)}
+.aging-box b{font-size:16px;font-variant-numeric:tabular-nums}
+.a-fresh{background:#ecfdf5;border-color:#a7f3d0;color:#047857}
+.a-mid{background:#fffbeb;border-color:#fde68a;color:#b45309}
+.a-old{background:#fef2f2;border-color:#fecaca;color:#b91c1c}
+@media (max-width:860px){
+  .galla-grid{grid-template-columns:1fr 1fr}
+  .aging-grid{grid-template-columns:1fr}
+}
+
 /* Scrollbar polish on desktop */
 @media (min-width:861px){
   ::-webkit-scrollbar{width:9px;height:9px}

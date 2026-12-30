@@ -446,11 +446,109 @@
     return Object.values(map).sort((a, b) => (b.receivable + b.payable + b.billed) - (a.receivable + a.payable + a.billed));
   }
 
+  // Daily closing register ("Today's Galla / Day Book") for a YYYY-MM-DD date.
+  function todaySummary(D, dateStr) {
+    D = D || {};
+    const d = String(dateStr || '');
+    const salesToday = (D.sales || []).filter(x => x && x.date === d);
+    const expToday = (D.expenses || []).filter(x => x && x.date === d);
+    const creditGiven = (D.loans || []).filter(l => l && l.kind === 'lend' && l.date === d);
+    const collected = (D.loans || []).filter(l => l && l.kind === 'lend')
+      .flatMap(l => (l.repayments || []).filter(r => r && r.date === d));
+    const sales = sum(salesToday, 'amount');
+    const expenses = sum(expToday, 'amount');
+    const lent = sum(creditGiven, 'amount');
+    const repaid = sum(collected, 'amount');
+    return {
+      sales,
+      salesCount: salesToday.length,
+      expenses,
+      expensesCount: expToday.length,
+      lent,
+      repaid,
+      netCash: sales + repaid - expenses - lent
+    };
+  }
+
+  // Monthly profit goal progress relative to `todayStr` ('YYYY-MM-DD').
+  function profitGoalProgress(netProfit, target, periodKey, todayStr) {
+    const goal = Math.max(0, Number(target) || 0);
+    const net = Number(netProfit) || 0;
+    if (!(goal > 0)) return { hasGoal: false, goal: 0, net, pct: 0, remaining: 0, daysLeft: 0, perDay: 0 };
+    const pct = Math.max(0, Math.min(100, Math.round((net / goal) * 100)));
+    const remaining = Math.max(0, goal - net);
+    const [py, pm] = String(periodKey || '').split('-').map(Number);
+    const [ty, tm, td] = String(todayStr || '').split('-').map(Number);
+    let daysLeft = 0;
+    if (py && pm) {
+      const daysInMonth = new Date(py, pm, 0).getDate();
+      if (ty === py && tm === pm && td) daysLeft = Math.max(0, daysInMonth - td + 1);
+      else if (ty && tm && (py > ty || (py === ty && pm > tm))) daysLeft = daysInMonth;
+    }
+    const perDay = daysLeft > 0 && remaining > 0 ? Math.ceil(remaining / daysLeft) : 0;
+    return { hasGoal: true, goal, net, pct, remaining, daysLeft, perDay };
+  }
+
+  // Customer credit aging buckets: 0-30, 31-60, and 60+ days since loan date.
+  function creditAging(loans, todayStr) {
+    const buckets = { d0_30: 0, d31_60: 0, d60p: 0, total: 0 };
+    const parse = s => {
+      const [y, m, d] = String(s || '').split('-').map(Number);
+      return (y && m && d) ? new Date(y, m - 1, d).getTime() : NaN;
+    };
+    const nowMs = parse(todayStr);
+    if (!Number.isFinite(nowMs)) return buckets;
+    (loans || []).forEach(l => {
+      if (!l || l.kind !== 'lend') return;
+      const out = Math.max(0, loanOut(l));
+      if (out <= 0) return;
+      const loanMs = parse(l.date);
+      const ageDays = Number.isFinite(loanMs) ? Math.max(0, Math.floor((nowMs - loanMs) / 86400000)) : 0;
+      buckets.total += out;
+      if (ageDays <= 30) buckets.d0_30 += out;
+      else if (ageDays <= 60) buckets.d31_60 += out;
+      else buckets.d60p += out;
+    });
+    return buckets;
+  }
+
+  // Build standard NPCI UPI deep link (works with PhonePe, GPay, Paytm, BHIM).
+  function upiPayUrl(upiId, shopName, amount, note) {
+    const pa = String(upiId || '').trim();
+    if (!pa || !/^[\w.\-]{2,}@[a-zA-Z0-9.\-]{2,}$/.test(pa)) return '';
+    const pn = String(shopName || 'Shop').trim() || 'Shop';
+    const am = Math.max(0, Number(amount) || 0);
+    const params = [`pa=${encodeURIComponent(pa)}`, `pn=${encodeURIComponent(pn)}`, 'cu=INR'];
+    if (am > 0) params.push(`am=${am.toFixed(2)}`);
+    if (note) params.push(`tn=${encodeURIComponent(String(note).trim())}`);
+    return `upi://pay?${params.join('&')}`;
+  }
+
+  // Deduct billed line-item quantities from matching stock items (case-insensitive).
+  function deductStockForBill(stock, items) {
+    const next = (stock || []).map(x => Object.assign({}, x));
+    let updatedCount = 0;
+    const byName = new Map();
+    next.forEach(s => { if (s && s.name) byName.set(String(s.name).trim().toLowerCase(), s); });
+    (items || []).forEach(it => {
+      if (!it || !it.name) return;
+      const match = byName.get(String(it.name).trim().toLowerCase());
+      if (!match) return;
+      const q = Number(it.qty) || 0;
+      if (q > 0) {
+        match.qty = Math.max(0, (Number(match.qty) || 0) - q);
+        updatedCount++;
+      }
+    });
+    return { stock: next, updatedCount };
+  }
+
   return {
     esc, money, sum, loanOut, inM, shiftMonth, monthName, shortMonth, groupBy,
     computeStats, change, diffById, sha256, locale, billTotals, nextBillNumber,
     billTotalsWithGst, loanSummary, topItems, buildInsights, dailyTrend,
     filterRows, csvCell, csvExport, validateBackup, mergeBackup,
-    whatsappReminderText, whatsappBillText, buildParties
+    whatsappReminderText, whatsappBillText, buildParties,
+    todaySummary, profitGoalProgress, creditAging, upiPayUrl, deductStockForBill
   };
 });

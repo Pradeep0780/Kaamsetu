@@ -89,11 +89,27 @@
     sum, loanOut, inM, shiftMonth, monthName, shortMonth, groupBy, change,
     computeStats, billTotals, billTotalsWithGst, nextBillNumber, loanSummary,
     topItems, buildInsights, dailyTrend, filterRows, csvExport, validateBackup,
-    mergeBackup, whatsappReminderText, whatsappBillText, buildParties
+    mergeBackup, whatsappReminderText, whatsappBillText, buildParties,
+    todaySummary, profitGoalProgress, creditAging, upiPayUrl, deductStockForBill
   } = KS.lib;
+
+  /* ---------- shop preferences (UPI ID & monthly profit goal — browser-local) ---------- */
+  const prefsKey = () => 'kaamsetu:prefs:' + user.id;
+  const loadPrefs = () => {
+    try { return Object.assign({ upiId: '', profitGoal: 0 }, JSON.parse(localStorage.getItem(prefsKey())) || {}); }
+    catch (e) { return { upiId: '', profitGoal: 0 }; }
+  };
+  let PREFS = loadPrefs();
+  if (user.provider === 'guest' && !PREFS.profitGoal) PREFS.profitGoal = 25000;
+  const persistPrefs = () => { try { localStorage.setItem(prefsKey(), JSON.stringify(PREFS)); } catch (e) {} };
 
   /* ---------- stock / inventory (browser-local, safe without schema changes) ---------- */
   const stockKey = () => 'kaamsetu:stock:' + user.id;
+  const stockDatalist = () => `<datalist id="stock-datalist">${STOCK.map(s => `<option value="${esc(s.name)}">${esc(s.category || 'Item')} · ${money(s.sellPrice)}</option>`).join('')}</datalist>`;
+  const findStockByName = name => {
+    const key = String(name || '').trim().toLowerCase();
+    return key ? STOCK.find(s => s && String(s.name || '').trim().toLowerCase() === key) : null;
+  };
   const loadStock = () => {
     try {
       const saved = JSON.parse(localStorage.getItem(stockKey()));
@@ -252,6 +268,8 @@
         <td class="num" style="color:#a85d0a">${money(s.lend)}</td>
         <td class="num ${s.net >= 0 ? 'good' : 'bad'}">${s.net < 0 ? '−' : ''}${money(Math.abs(s.net))}</td></tr>`).join('');
 
+    const galla = todaySummary(D, T);
+    const goal = profitGoalProgress(c.profit, PREFS.profitGoal, period, T);
     return `
       ${pageHead('This month at a glance', `Compared with ${monthName(pk)}`)}
       ${quickActions()}
@@ -260,6 +278,32 @@
         ${card('loss', 'Loss', money(c.loss), `Expenses this month · net ${c.net < 0 ? '−' : ''}${money(Math.abs(c.net))}`, c.loss, p.loss, 'down', S.map(s => s.loss), 'loss')}
         ${card('investment', 'Investment', money(c.invest), `${c.inv.length} asset${c.inv.length === 1 ? '' : 's'} bought`, c.invest, p.invest, 'neutral', S.map(s => s.invest), 'investment')}
         ${card('lend', 'Lend', money(c.lend), `Credit given · ${money(c.collected)} collected`, c.lend, p.lend, 'neutral', S.map(s => s.lend), 'lend')}
+      </div>
+
+      <div class="two" style="margin-top:18px">
+        <div class="card galla-card">
+          <div class="card-head"><h3>Today’s Galla · Day Book</h3><span class="badge b-gray">${esc(T)}</span></div>
+          <div class="galla-grid">
+            <div class="galla-stat"><span>Sales (${galla.salesCount})</span><b class="good">+ ${money(galla.sales)}</b></div>
+            <div class="galla-stat"><span>Collected</span><b class="good">+ ${money(galla.repaid)}</b></div>
+            <div class="galla-stat"><span>Expenses (${galla.expensesCount})</span><b class="bad">− ${money(galla.expenses)}</b></div>
+            <div class="galla-stat"><span>Credit given</span><b style="color:var(--warn)">− ${money(galla.lent)}</b></div>
+          </div>
+          <div class="galla-net">
+            <span>Net cash flow today</span>
+            <b class="${galla.netCash >= 0 ? 'good' : 'bad'}">${galla.netCash < 0 ? '−' : ''}${money(Math.abs(galla.netCash))}</b>
+          </div>
+        </div>
+        <div class="card goal-card">
+          <div class="card-head"><h3>Monthly profit goal</h3><a class="link-btn" href="#settings">${goal.hasGoal ? 'Edit goal' : 'Set goal'}</a></div>
+          ${goal.hasGoal ? `
+            <div class="goal-nums"><b>${money(c.profit)}</b><span class="muted">of ${money(goal.goal)} (${goal.pct}%)</span></div>
+            <div class="goal-bar"><span style="width:${goal.pct}%"></span></div>
+            <div class="small muted" style="margin-top:10px">${goal.remaining === 0
+              ? 'Goal achieved this month! Great work.'
+              : `${money(goal.remaining)} to go${goal.daysLeft > 0 ? ` · ${money(goal.perDay)}/day for ${goal.daysLeft} day${goal.daysLeft === 1 ? '' : 's'}` : ''}.`}</div>
+          ` : `<div class="empty" style="padding:18px">Set a monthly profit target in Settings to track your pace every day.</div>`}
+        </div>
       </div>
 
       <div class="two" style="margin-top:18px">
@@ -309,7 +353,8 @@
         <div class="card">
           <h3>Add sale</h3>
           <form data-form="sale">
-            <div class="field"><label for="s-title">Item / description</label><input id="s-title" name="title" required placeholder="e.g. Atta 10kg" data-mic="text"></div>
+            <div class="field"><label for="s-title">Item / description</label><input id="s-title" name="title" list="stock-datalist" required placeholder="e.g. Atta 10kg" data-mic="text"></div>
+            ${stockDatalist()}
             <div class="grid2">
               <div class="field"><label for="s-amt">Sale amount (₹)</label><input id="s-amt" name="amount" type="number" min="1" step="1" required data-mic="number"></div>
               <div class="field"><label for="s-cost">Cost price (₹)</label><input id="s-cost" name="cost" type="number" min="0" step="1" placeholder="0 if unknown" data-mic="number"></div>
@@ -544,7 +589,7 @@
     it = it || { name: '', qty: 1, rate: '' };
     const q = it.qty == null ? 1 : it.qty, r = it.rate == null ? '' : it.rate;
     return `<tr class="bill-item-row">
-      <td><input name="item-name" placeholder="e.g. Rice 25kg" required data-mic="text" value="${esc(it.name || '')}" aria-label="Goods"></td>
+      <td><input name="item-name" list="stock-datalist" placeholder="e.g. Rice 25kg" required data-mic="text" value="${esc(it.name || '')}" aria-label="Goods"></td>
       <td style="width:72px"><input name="item-qty" type="number" min="0" step="any" value="${q}" required inputmode="decimal" aria-label="Qty"></td>
       <td style="width:104px"><input name="item-rate" type="number" min="0" step="1" value="${r}" placeholder="₹" required inputmode="numeric" data-mic="number" aria-label="Rate"></td>
       <td class="num item-amt" style="width:96px">${money((Number(q) || 0) * (Number(r) || 0))}</td>
@@ -586,6 +631,7 @@
     return `
       ${pageHead('Bill', 'Make a customer bill — goods, prices, total — and keep a copy', '')}
       ${cloud && !billsCloud ? '<div class="guest-banner" role="status"><span><b>Bills are on this device only.</b> Run the SQL in supabase/schema.sql to sync them.</span></div>' : ''}
+      ${stockDatalist()}
       <div class="grid-bill">
         <div class="card">
           <h3>New bill <span class="muted" style="font-size:13px;font-weight:600">· ${esc(next)}</span></h3>
@@ -645,12 +691,15 @@
     const when = (() => { try { return new Date(b.createdAt || b.date).toLocaleString(KS.lib.locale(), { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' }); } catch (e) { return b.date; } })();
     const phoneDigits = String(c.phone || '').replace(/\D+/g, '');
     const waTarget = phoneDigits ? `https://wa.me/${phoneDigits.length === 10 ? '91' + phoneDigits : phoneDigits}` : 'https://wa.me/';
-    const waBillHref = `${waTarget}?text=${encodeURIComponent(whatsappBillText(user.shop, Object.assign({}, b, { gst: totals.gst, gstPct }), currentLang()))}`;
+    const upiHref = upiPayUrl(PREFS.upiId, user.shop, b.total, `Bill ${b.number}`);
+    const waExtra = upiHref ? `\nUPI ID: ${PREFS.upiId}` : '';
+    const waBillHref = `${waTarget}?text=${encodeURIComponent(whatsappBillText(user.shop, Object.assign({}, b, { gst: totals.gst, gstPct }), currentLang()) + waExtra)}`;
     return `
       <div class="bill-actions no-print">
         <button class="btn ghost sm" data-act="bill-back">← Back to bills</button>
         <button class="btn saffron sm" data-act="bill-print">Print / Save as PDF</button>
         <a class="btn wa sm" href="${waBillHref}" target="_blank" rel="noopener">Share on WhatsApp</a>
+        ${upiHref ? `<a class="btn sm" href="${esc(upiHref)}">Pay via UPI</a>` : ''}
         <button class="btn danger sm" data-act="bill-delete" data-id="${b.id}">Delete bill</button>
       </div>
       <article class="bill-sheet" aria-label="Bill ${esc(b.number)}">
@@ -659,6 +708,7 @@
             <div class="bill-shop">${esc(user.shop || 'My Shop')}</div>
             <div class="bill-gst">${esc(user.name || '')}</div>
             ${user.gst ? `<div class="bill-gst">GSTIN ${esc(user.gst)}</div>` : ''}
+            ${upiHref ? `<div class="bill-gst">UPI: ${esc(PREFS.upiId)}</div>` : ''}
           </div>
           <div class="bill-no"><b>${gstPct > 0 ? 'TAX INVOICE' : 'BILL'}</b><span>${esc(b.number)}</span><br><span class="small muted">${when}</span></div>
         </div>
@@ -917,6 +967,7 @@
       if (rate > 0) { gstBills++; gstTotal += t.gst; cgstTotal += t.cgst; sgstTotal += t.sgst; }
     });
     const ls = loanSummary(D.loans, T);
+    const aging = creditAging(D.loans, T);
     const label = isAll ? 'All time' : monthName(period);
     return `
       ${pageHead('Reports', `Business statement & GST summary · ${label}`, `
@@ -952,10 +1003,13 @@
             </table>
           </div>
           <div class="card">
-            <div class="card-head"><h3>Credit Snapshot</h3><a class="link-btn" href="#parties">Open Parties</a></div>
-            <div class="toggle-row" style="padding:8px 0"><span>Customer receivables</span><b class="good">${money(ls.outCustomers)}</b></div>
-            <div class="toggle-row" style="padding:8px 0"><span>Supplier payables</span><b class="bad">${money(ls.outSuppliers)}</b></div>
-            <div class="toggle-row" style="padding:8px 0;border:none"><span>Overdue amount</span><b class="${ls.overdueAmount ? 'bad' : 'good'}">${money(ls.overdueAmount)}</b></div>
+            <div class="card-head"><h3>Credit Aging</h3><a class="link-btn" href="#parties">Open Parties</a></div>
+            <div class="aging-grid">
+              <div class="aging-box a-fresh"><span>0–30 days</span><b>${money(aging.d0_30)}</b></div>
+              <div class="aging-box a-mid"><span>31–60 days</span><b>${money(aging.d31_60)}</b></div>
+              <div class="aging-box a-old"><span>60+ days</span><b>${money(aging.d60p)}</b></div>
+            </div>
+            <div class="toggle-row" style="padding:10px 0 0;border:none"><span>Supplier payables</span><b class="bad">${money(ls.outSuppliers)}</b></div>
           </div>
         </div>
       </div>
@@ -1151,6 +1205,23 @@
 
   /* ---------- events ---------- */
   document.addEventListener('input', e => {
+    if (e.target.name === 'item-name') {
+      const m = findStockByName(e.target.value);
+      const tr = e.target.closest('tr');
+      if (m && tr) {
+        const rateEl = tr.querySelector('[name="item-rate"]');
+        if (rateEl && !rateEl.value) rateEl.value = Number(m.sellPrice) || '';
+      }
+    }
+    if (e.target.id === 's-title') {
+      const m = findStockByName(e.target.value);
+      const form = e.target.closest('form[data-form="sale"]');
+      if (m && form) {
+        if (!form.elements.amount.value && m.sellPrice) form.elements.amount.value = Number(m.sellPrice);
+        if (!form.elements.cost.value && m.buyPrice) form.elements.cost.value = Number(m.buyPrice);
+        if (!form.elements.category.value && m.category) form.elements.category.value = m.category;
+      }
+    }
     if (e.target.closest && e.target.closest('form[data-form="bill"]')) recomputeBill();
     if (e.target.closest && e.target.closest('form[data-form="sale"]')) updateSalePreview();
     const sk = e.target.dataset && e.target.dataset.search;

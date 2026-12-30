@@ -520,7 +520,25 @@
     "GST / Tax Summary": "GST / टैक्स सारांश",
     "Credit Snapshot": "उधार झलक",
     "Print / PDF": "प्रिंट / PDF",
-    "Download accountant exports": "अकाउंटेंट के लिए CSV डाउनलोड"
+    "Download accountant exports": "अकाउंटेंट के लिए CSV डाउनलोड",
+
+    // Advanced features: Galla, Profit Goal, UPI & Credit Aging
+    "Today’s Galla · Day Book": "आज का गल्ला · रोज़नामचा",
+    "Net cash flow today": "आज की शुद्ध नकदी",
+    "Monthly profit goal": "मासिक मुनाफ़ा लक्ष्य",
+    "Edit goal": "लक्ष्य बदलें",
+    "Set goal": "लक्ष्य तय करें",
+    "Goal achieved this month! Great work.": "इस महीने का लक्ष्य पूरा! शानदार काम।",
+    "Set a monthly profit target in Settings to track your pace every day.": "हर दिन अपनी रफ़्तार देखने के लिए Settings में मासिक मुनाफ़ा लक्ष्य तय करें।",
+    "UPI & Monthly Profit Goal": "UPI और मासिक मुनाफ़ा लक्ष्य",
+    "Monthly profit target (₹)": "मासिक मुनाफ़ा लक्ष्य (₹)",
+    "Save preferences": "सेटिंग्स सेव करें",
+    "Preferences saved ✓": "सेटिंग्स सेव हो गईं ✓",
+    "Pay via UPI": "UPI से भुगतान करें",
+    "Credit Aging": "उधार अवधि (Aging)",
+    "0–30 days": "0–30 दिन",
+    "31–60 days": "31–60 दिन",
+    "60+ days": "60+ दिन"
   };
 
   /* ---------- regex rules for interpolated strings ---------- */

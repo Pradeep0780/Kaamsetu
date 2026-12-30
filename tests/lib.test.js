@@ -332,3 +332,74 @@ test('buildParties aggregates customers and suppliers from loans and bills', () 
   assert.equal(parle.payable, 10000);
 });
 
+/* ---------- todaySummary (Daily Galla) ---------- */
+test('todaySummary computes daily sales, expenses, credit, and net cash flow', () => {
+  const D = {
+    sales: [{ date: '2026-03-10', amount: 2500 }, { date: '2026-03-09', amount: 999 }],
+    expenses: [{ date: '2026-03-10', amount: 400 }],
+    loans: [
+      { kind: 'lend', date: '2026-03-10', amount: 500, repayments: [] },
+      { kind: 'lend', date: '2026-03-01', amount: 1000, repayments: [{ date: '2026-03-10', amount: 300 }] }
+    ]
+  };
+  const g = L.todaySummary(D, '2026-03-10');
+  assert.equal(g.sales, 2500);
+  assert.equal(g.salesCount, 1);
+  assert.equal(g.expenses, 400);
+  assert.equal(g.lent, 500);
+  assert.equal(g.repaid, 300);
+  assert.equal(g.netCash, 1900); // 2500 + 300 - 400 - 500
+});
+
+/* ---------- profitGoalProgress ---------- */
+test('profitGoalProgress calculates percentage, remaining, and daily pace', () => {
+  const r = L.profitGoalProgress(30000, 50000, '2026-03', '2026-03-22');
+  assert.equal(r.hasGoal, true);
+  assert.equal(r.pct, 60);
+  assert.equal(r.remaining, 20000);
+  assert.equal(r.daysLeft, 10); // March 22..31 inclusive
+  assert.equal(r.perDay, 2000);
+  assert.equal(L.profitGoalProgress(5000, 0, '2026-03', '2026-03-22').hasGoal, false);
+});
+
+/* ---------- creditAging ---------- */
+test('creditAging buckets outstanding customer credit into 0-30, 31-60, and 60+ days', () => {
+  const loans = [
+    { kind: 'lend', date: '2026-03-05', amount: 1000, repayments: [] }, // 5 days
+    { kind: 'lend', date: '2026-01-25', amount: 2000, repayments: [{ amount: 500 }] }, // 44 days -> 1500
+    { kind: 'lend', date: '2025-12-01', amount: 3000, repayments: [] }, // 99 days
+    { kind: 'borrow', date: '2025-12-01', amount: 9000, repayments: [] } // ignored
+  ];
+  const a = L.creditAging(loans, '2026-03-10');
+  assert.equal(a.d0_30, 1000);
+  assert.equal(a.d31_60, 1500);
+  assert.equal(a.d60p, 3000);
+  assert.equal(a.total, 5500);
+});
+
+/* ---------- upiPayUrl ---------- */
+test('upiPayUrl formats valid NPCI UPI payment links and rejects invalid IDs', () => {
+  assert.equal(L.upiPayUrl('bad-id', 'Shop', 100, 'INV-1'), '');
+  const u = L.upiPayUrl('sharma@ybl', 'Sharma Kirana', 1250, 'Bill INV-0001');
+  assert.match(u, /^upi:\/\/pay\?/);
+  assert.match(u, /pa=sharma%40ybl/);
+  assert.match(u, /am=1250\.00/);
+  assert.match(u, /cu=INR/);
+});
+
+/* ---------- deductStockForBill ---------- */
+test('deductStockForBill reduces matching stock items without going below zero', () => {
+  const stock = [
+    { id: '1', name: 'Atta 10kg', qty: 10 },
+    { id: '2', name: 'Sugar 5kg', qty: 1 }
+  ];
+  const res = L.deductStockForBill(stock, [
+    { name: 'atta 10kg', qty: 3 },
+    { name: 'Sugar 5kg', qty: 5 },
+    { name: 'Unknown item', qty: 2 }
+  ]);
+  assert.equal(res.updatedCount, 2);
+  assert.equal(res.stock[0].qty, 7);
+  assert.equal(res.stock[1].qty, 0);
+});
+
