@@ -200,19 +200,19 @@
     <button class="btn ghost full" id="guestBtn" type="button" style="margin-top:10px">Try as guest (test account)</button>
     <div class="divider">or with email</div>
 
-    <form id="loginForm" novalidate>
-      <div class="field"><label for="li-email">Email</label><input id="li-email" name="email" type="email" required placeholder="you@shop.com" autocomplete="email"></div>
-      <div class="field"><label for="li-pass">Password</label><input id="li-pass" name="password" type="password" required placeholder="Your password" autocomplete="current-password"></div>
+    <form id="loginForm" autocomplete="off" novalidate>
+      <div class="field"><label for="li-email">Email</label><input id="li-email" name="email" type="email" required placeholder="you@shop.com" autocomplete="off"></div>
+      <div class="field"><label for="li-pass">Password</label><input id="li-pass" name="password" type="password" required placeholder="Your password" autocomplete="new-password"></div>
       <button class="btn full" type="submit">Log in to dashboard</button>
     </form>
 
-    <form id="signupForm" class="hidden" novalidate>
+    <form id="signupForm" class="hidden" autocomplete="off" novalidate>
       <div class="grid2">
-        <div class="field"><label for="su-shop">Shop name</label><input id="su-shop" name="shop" required placeholder="Sharma Kirana" data-mic="text"></div>
-        <div class="field"><label for="su-name">Your name</label><input id="su-name" name="name" required placeholder="Rakesh Sharma" data-mic="text"></div>
+        <div class="field"><label for="su-shop">Shop name</label><input id="su-shop" name="shop" required placeholder="Sharma Kirana" autocomplete="off" data-mic="text"></div>
+        <div class="field"><label for="su-name">Your name</label><input id="su-name" name="name" required placeholder="Rakesh Sharma" autocomplete="off" data-mic="text"></div>
       </div>
-      <div class="field"><label for="su-email">Email</label><input id="su-email" name="email" type="email" required placeholder="you@shop.com" autocomplete="email"></div>
-      <div class="field"><label for="su-gst">GST number <span class="muted" style="font-weight:600">(optional)</span></label><input id="su-gst" name="gst" placeholder="e.g. 22AAAAA0000A1Z5" maxlength="15" style="text-transform:uppercase" data-mic="gst"></div>
+      <div class="field"><label for="su-email">Email</label><input id="su-email" name="email" type="email" required placeholder="you@shop.com" autocomplete="off"></div>
+      <div class="field"><label for="su-gst">GST number <span class="muted" style="font-weight:600">(optional)</span></label><input id="su-gst" name="gst" placeholder="e.g. 22AAAAA0000A1Z5" maxlength="15" autocomplete="off" style="text-transform:uppercase" data-mic="gst"></div>
       <div class="grid2">
         <div class="field"><label for="su-pass">Password</label><input id="su-pass" name="password" type="password" minlength="6" required placeholder="Min. 6 characters" autocomplete="new-password"></div>
         <div class="field"><label for="su-pass2">Confirm</label><input id="su-pass2" name="confirm" type="password" minlength="6" required placeholder="Repeat password" autocomplete="new-password"></div>

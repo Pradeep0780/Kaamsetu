@@ -7,16 +7,28 @@
 
   const GSTIN = KS.GSTIN;
   function showMsg(el, msg) { el.textContent = msg || ''; el.classList.toggle('hidden', !msg); }
+  function resetAuthForms() {
+    const lf = $('#loginForm');
+    const sf = $('#signupForm');
+    if (lf) lf.reset();
+    if (sf) sf.reset();
+    $$('#loginForm input, #signupForm input').forEach(el => { el.value = ''; });
+    showMsg(errBox, '');
+    showMsg(okBox, '');
+  }
   function setTab(tab) {
+    resetAuthForms();
     $$('.tab').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
     $('#loginForm').classList.toggle('hidden', tab !== 'login');
     $('#signupForm').classList.toggle('hidden', tab !== 'signup');
     $('#authTitle').textContent = tab === 'login' ? 'Welcome back' : 'Create your shop account';
     $('#authSub').textContent = tab === 'login' ? 'Log in to manage your shop.' : 'Start tracking your shop in about 2 minutes.';
-    showMsg(errBox, ''); showMsg(okBox, '');
   }
   const openModal = tab => { modal.classList.add('open'); setTab(tab); };
-  const closeModal = () => modal.classList.remove('open');
+  const closeModal = () => { modal.classList.remove('open'); resetAuthForms(); };
+
+  resetAuthForms();
+  setTimeout(resetAuthForms, 50);
 
   $$('[data-open-auth]').forEach(b => b.addEventListener('click', () => openModal(b.dataset.openAuth)));
   $$('[data-close]').forEach(b => b.addEventListener('click', closeModal));
@@ -47,10 +59,14 @@
   }
   await syncNavAuth();
   window.addEventListener('pageshow', e => {
+    resetAuthForms();
     if (e.persisted) location.reload();
   });
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible') syncNavAuth();
+    if (document.visibilityState === 'visible') {
+      syncNavAuth();
+      if (!modal.classList.contains('open')) resetAuthForms();
+    }
   });
 
   async function run(btn, fn) {
@@ -70,6 +86,7 @@
     if (!email || !password) return showMsg(errBox, 'Please enter your email and password.');
     run(e.submitter || e.target.querySelector('button'), async () => {
       await Auth.signIn({ email, password });
+      resetAuthForms();
       toast('Welcome back!');
       location.href = 'dashboard.html';
     });
@@ -96,6 +113,7 @@
         showMsg(okBox, 'Account created! Check your email to confirm, then log in.');
         return;
       }
+      resetAuthForms();
       toast('Account created. Welcome to KAAMSETU!');
       location.href = 'dashboard.html';
     });
