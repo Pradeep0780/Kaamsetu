@@ -81,7 +81,7 @@
   const T = today();
 
   const TITLES = { overview: 'Overview', profit: 'Profit', loss: 'Loss', investment: 'Investment', lend: 'Lend', bill: 'Bill', settings: 'Settings' };
-  const COLORS = { profit: '#17803d', loss: '#b93a24', investment: '#2f5d9e', lend: '#e8891a' };
+  const COLORS = { profit: '#059669', loss: '#dc2626', investment: '#2563eb', lend: '#d97706' };
   const LABELS = { profit: 'Profit', loss: 'Loss', investment: 'Investment', lend: 'Lend' };
 
   /* ---------- helpers (shared, unit-tested — assets/js/lib.js) ---------- */
