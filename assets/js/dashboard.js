@@ -185,6 +185,28 @@
   let REQ = KSB ? loadReq() : { need: 'both', shopName: user.shop || '', ownerName: user.name || '', phone: '', mode: 'sell', theme: 'emerald', uiStyle: 'modern', posterFormat: 'square' };
   const persistReq = () => { try { localStorage.setItem(reqKey(), JSON.stringify(REQ)); } catch (e) {} };
 
+  /* ---------- hidden Admin Panel access (ONLY pradeepkumarkumar0780@gmail.com) ---------- */
+  const ADMIN_EMAIL = 'pradeepkumarkumar0780@gmail.com';
+  const isAdmin = String((user && user.email) || '').trim().toLowerCase() === ADMIN_EMAIL;
+  const myReqKey = () => 'kaamsetu:myreq:' + user.id;
+  const loadMyRequestsLocal = () => { try { return JSON.parse(localStorage.getItem(myReqKey())) || []; } catch (e) { return []; } };
+  const persistMyRequests = () => { try { localStorage.setItem(myReqKey(), JSON.stringify(MY_REQUESTS)); } catch (e) {} };
+  let MY_REQUESTS = loadMyRequestsLocal();
+  let reqSaving = false;
+  let reqSubmittedMsg = '';
+  let adminFilter = 'all';
+  async function refreshCustomRequests() {
+    if (!cloud || typeof Remote.loadCustomRequests !== 'function') return;
+    try {
+      const rows = await Remote.loadCustomRequests();
+      if (Array.isArray(rows)) {
+        MY_REQUESTS = rows;
+        persistMyRequests();
+      }
+    } catch (err) { /* fall back to local cache */ }
+  }
+  if (cloud) await refreshCustomRequests();
+
   const SCAN_TARGETS = [
     { key: 'stock', label: 'Stock', hash: '#stock' },
     { key: 'profit', label: 'Profit', hash: '#profit' },
@@ -1101,17 +1123,21 @@
     `;
   }
 
-  /* ---------- CUSTOM WEBSITE & POSTER REQUEST (Sends details to owner's WhatsApp) ---------- */
+  /* ---------- CUSTOM WEBSITE & POSTER REQUEST (Saves directly to Admin Panel in Supabase) ---------- */
   function renderBuilder() {
     if (!KSB) return `<div class="card"><div class="empty">Request form unavailable.</div></div>`;
     const isService = REQ.mode === 'service';
     const showPoster = REQ.need !== 'website';
-    const msgPreview = KSB.buildRequestMessage(REQ);
     return `
-      ${pageHead('Website & Poster', 'Fill how you want your website & poster — submit to send directly on WhatsApp', `
+      ${pageHead('Website & Poster', 'Fill how you want your website & poster — submit and our team will build it for you', `
         <div class="head-actions">
           <button class="btn ghost sm" data-act="req-reset" type="button">Clear form</button>
         </div>`)}
+      ${reqSubmittedMsg ? `
+        <div class="scan-banner ok" role="status" style="margin-top:0;margin-bottom:16px">
+          <div><b>Submitted ✓</b> <span class="small">${esc(reqSubmittedMsg)}</span></div>
+        </div>
+      ` : ''}
       <div class="bld-layout">
         <form class="stack" data-form="req-submit">
           <div class="card">
@@ -1139,7 +1165,7 @@
               <div class="field"><label for="req-owner">Owner name</label><input id="req-owner" data-req-field="ownerName" value="${esc(REQ.ownerName || '')}" placeholder="Your name"></div>
             </div>
             <div class="grid2">
-              <div class="field"><label for="req-phone">Your WhatsApp / phone *</label><input id="req-phone" data-req-field="phone" type="tel" required value="${esc(REQ.phone || '')}" placeholder="9876543210"></div>
+              <div class="field"><label for="req-phone">Phone number *</label><input id="req-phone" data-req-field="phone" type="tel" required value="${esc(REQ.phone || '')}" placeholder="9876543210"></div>
               <div class="field"><label for="req-hours">Opening hours</label><input id="req-hours" data-req-field="hours" value="${esc(REQ.hours || '')}" placeholder="9 AM – 9 PM"></div>
             </div>
             <div class="field"><label for="req-addr">Shop address</label><input id="req-addr" data-req-field="address" value="${esc(REQ.address || '')}" placeholder="Market road, city"></div>
@@ -1206,21 +1232,111 @@
           </div>
 
           <div class="req-submit-bar">
-            <button class="btn wa full" type="submit">Submit &amp; Send on WhatsApp</button>
-            <p class="small muted" style="margin:8px 0 0;text-align:center">After WhatsApp opens, you can also attach your shop photos right in the chat. We will build it and send both back to you!</p>
+            <button class="btn full" type="submit" ${reqSaving ? 'disabled' : ''}>${reqSaving ? 'Submitting…' : 'Submit Request'}</button>
+            <p class="small muted" style="margin:8px 0 0;text-align:center">Your request goes directly to our admin team. Check its live status &amp; delivery link on the right.</p>
           </div>
         </form>
 
         <div class="bld-preview-col">
           <div class="card">
             <div class="card-head">
-              <h3>WhatsApp message preview</h3>
-              <button class="btn ghost sm" data-act="req-copy" type="button">Copy message</button>
+              <h3>My Requests</h3>
+              <span class="small muted">${MY_REQUESTS.length} total</span>
             </div>
-            <pre class="req-wa-box" id="req-wa-preview">${esc(msgPreview)}</pre>
-            <p class="small muted" style="margin:10px 0 0">Review your details above, then tap <b>Submit &amp; Send on WhatsApp</b>.</p>
+            ${MY_REQUESTS.length ? `<div class="req-my-list">
+              ${MY_REQUESTS.map(r => {
+                const st = KSB.statusMeta(r.status);
+                return `<div class="req-my-card">
+                  <div class="req-my-top">
+                    <b>${esc(r.shopName || 'Shop Request')}</b>
+                    <span class="badge ${st.cls}">${esc(st.label)}</span>
+                  </div>
+                  <div class="small muted">${esc(KSB.needLabel(r.need))} · ${r.createdAt ? new Date(r.createdAt).toLocaleDateString(KS.lib.locale()) : ''}</div>
+                  ${r.adminNote ? `<div class="req-admin-note"><b>Update:</b> ${esc(r.adminNote)}</div>` : ''}
+                  ${r.deliveryUrl ? `<a class="btn sm" style="margin-top:8px" href="${esc(r.deliveryUrl)}" target="_blank" rel="noopener">Open Delivered Link</a>` : ''}
+                </div>`;
+              }).join('')}
+            </div>` : `<div class="empty" style="padding:20px">No requests submitted yet. Fill the form on the left and click <b>Submit Request</b>.</div>`}
           </div>
         </div>
+      </div>`;
+  }
+
+  /* ---------- ADMIN PANEL (Visible & accessible ONLY to pradeepkumarkumar0780@gmail.com) ---------- */
+  function renderAdmin() {
+    if (!isAdmin) return renderOverview();
+    const list = adminFilter === 'all' ? MY_REQUESTS : MY_REQUESTS.filter(r => r.status === adminFilter);
+    const countOf = s => MY_REQUESTS.filter(r => r.status === s).length;
+    const themeName = k => ((KSB && KSB.THEMES.find(t => t.key === k)) || { name: k }).name;
+    const styleName = k => ((KSB && KSB.UI_STYLES.find(s => s.key === k)) || { name: k }).name;
+    const fmtName = k => {
+      const f = KSB && KSB.POSTER_FORMATS.find(x => x.key === k);
+      return f ? `${f.name} (${f.dim})` : k;
+    };
+    return `
+      ${pageHead('Admin Panel', 'All shopkeeper requests for custom websites & posters', `
+        <div class="head-actions">
+          <button class="btn ghost sm" data-act="admin-refresh" type="button">↻ Refresh</button>
+        </div>`)}
+      <div class="kpis kpis-4">
+        ${kpi('Total requests', MY_REQUESTS.length, 'All submitted orders', '', 'k-blue')}
+        ${kpi('Pending', countOf('pending'), 'Waiting to start', countOf('pending') ? 'bad' : 'good', 'k-amber')}
+        ${kpi('In Progress', countOf('in_progress'), 'Currently building', '', 'k-teal')}
+        ${kpi('Done / Delivered', countOf('completed') + countOf('delivered'), 'Finished orders', 'good', 'k-green')}
+      </div>
+      <div class="card">
+        <div class="card-head">
+          <h3>Shopkeeper Requests</h3>
+          <div class="party-tabs" role="tablist">
+            <button class="btn sm ${adminFilter === 'all' ? 'saffron' : 'ghost'}" data-act="admin-filter" data-val="all" type="button">All</button>
+            <button class="btn sm ${adminFilter === 'pending' ? 'saffron' : 'ghost'}" data-act="admin-filter" data-val="pending" type="button">Pending</button>
+            <button class="btn sm ${adminFilter === 'in_progress' ? 'saffron' : 'ghost'}" data-act="admin-filter" data-val="in_progress" type="button">In Progress</button>
+            <button class="btn sm ${adminFilter === 'completed' ? 'saffron' : 'ghost'}" data-act="admin-filter" data-val="completed" type="button">Completed</button>
+            <button class="btn sm ${adminFilter === 'delivered' ? 'saffron' : 'ghost'}" data-act="admin-filter" data-val="delivered" type="button">Delivered</button>
+          </div>
+        </div>
+        ${list.length ? `<div class="adm-list">
+          ${list.map(r => {
+            const st = KSB.statusMeta(r.status);
+            return `<article class="adm-card">
+              <div class="adm-head">
+                <div>
+                  <h4>${esc(r.shopName)} <span class="badge ${st.cls}">${esc(st.label)}</span></h4>
+                  <div class="small muted">${esc(KSB.needLabel(r.need))} · ${esc(r.ownerName || 'Owner')} · ${esc(r.phone || 'No phone')} · ${esc(r.userEmail || '—')}</div>
+                  <div class="small muted">${r.createdAt ? new Date(r.createdAt).toLocaleString(KS.lib.locale()) : ''}</div>
+                </div>
+                <button class="btn ghost sm" data-act="admin-del-req" data-id="${esc(r.id)}" type="button">Delete</button>
+              </div>
+              <div class="adm-meta-grid">
+                <div><b>Business:</b> ${r.mode === 'service' ? 'Service Shop' : 'Selling Store'}</div>
+                <div><b>Theme:</b> ${esc(themeName(r.theme))}</div>
+                <div><b>UI Style:</b> ${esc(styleName(r.uiStyle))}</div>
+                ${r.need !== 'website' ? `<div><b>Poster Size:</b> ${esc(fmtName(r.posterFormat))}</div>` : ''}
+                ${r.address ? `<div><b>Address:</b> ${esc(r.address)}</div>` : ''}
+                ${r.hours ? `<div><b>Hours:</b> ${esc(r.hours)}</div>` : ''}
+                ${r.upiId ? `<div><b>UPI ID:</b> ${esc(r.upiId)}</div>` : ''}
+                ${r.offer ? `<div><b>Offer:</b> ${esc(r.offer)}</div>` : ''}
+                ${r.tagline ? `<div><b>Tagline:</b> ${esc(r.tagline)}</div>` : ''}
+              </div>
+              ${r.itemsText ? `<div class="adm-block"><b>${r.mode === 'service' ? 'Services / Features:' : 'Products / Items:'}</b><pre>${esc(r.itemsText)}</pre></div>` : ''}
+              ${r.notes ? `<div class="adm-block"><b>Custom Instructions:</b><pre>${esc(r.notes)}</pre></div>` : ''}
+              <form class="adm-update-form" data-form="admin-save-req" data-id="${esc(r.id)}">
+                <div class="grid3">
+                  <div class="field" style="margin:0"><label>Status</label>
+                    <select name="status">
+                      ${KSB.STATUS_LIST.map(s => `<option value="${s.key}"${r.status === s.key ? ' selected' : ''}>${s.label}</option>`).join('')}
+                    </select>
+                  </div>
+                  <div class="field" style="margin:0"><label>Delivery link (Website / Poster URL)</label><input name="deliveryUrl" value="${esc(r.deliveryUrl || '')}" placeholder="https://..."></div>
+                  <div class="field" style="margin:0"><label>Note to shopkeeper</label><input name="adminNote" value="${esc(r.adminNote || '')}" placeholder="Ready! Check the link above."></div>
+                </div>
+                <div style="margin-top:10px;display:flex;justify-content:flex-end">
+                  <button class="btn sm" type="submit">Save update</button>
+                </div>
+              </form>
+            </article>`;
+          }).join('')}
+        </div>` : `<div class="empty">No ${adminFilter === 'all' ? '' : adminFilter.replace('_', ' ') + ' '}requests yet.</div>`}
       </div>`;
   }
 
@@ -1484,10 +1600,15 @@
       : `Loss on this sale: −${money(Math.abs(profit))} (${pct}% margin)`;
   }
 
-  const PAGES = { overview: renderOverview, profit: renderProfit, loss: renderLoss, investment: renderInvestment, lend: renderLend, bill: renderBillPage, stock: renderStock, scanner: renderScanner, builder: renderBuilder, parties: renderParties, reports: renderReports, settings: renderSettings };
+  const PAGES = { overview: renderOverview, profit: renderProfit, loss: renderLoss, investment: renderInvestment, lend: renderLend, bill: renderBillPage, stock: renderStock, scanner: renderScanner, builder: renderBuilder, admin: renderAdmin, parties: renderParties, reports: renderReports, settings: renderSettings };
 
   /* ---------- shell ---------- */
   function paintShell() {
+    const adminLink = $('#admin-nav-link');
+    if (adminLink) {
+      adminLink.hidden = !isAdmin;
+      adminLink.style.display = isAdmin ? '' : 'none';
+    }
     const sync = $('#syncState');
     if (sync) {
       sync.textContent = cloud ? 'Cloud sync on' : 'Stored in this browser';
@@ -1525,7 +1646,7 @@
   function route(opts) {
     const keepScroll = opts && opts.keepScroll;
     const p = (location.hash || '#overview').slice(1);
-    const page = PAGES[p] ? p : 'overview';
+    const page = (PAGES[p] && (p !== 'admin' || isAdmin)) ? p : 'overview';
     if (!keepScroll) setDrawer(false);
     $$('.side-link[data-page]').forEach(a => a.classList.toggle('active', a.dataset.page === page));
     $('#page-title').textContent = TITLES[page];
@@ -1541,8 +1662,6 @@
     if (e.target.dataset && e.target.dataset.reqField) {
       REQ[e.target.dataset.reqField] = e.target.value;
       persistReq();
-      const pv = $('#req-wa-preview');
-      if (pv && KSB) pv.textContent = KSB.buildRequestMessage(REQ);
       return;
     }
     if (e.target.dataset && e.target.dataset.scanField != null) {
@@ -1710,19 +1829,38 @@
       REQ.posterFormat = el.dataset.val || 'square';
       persistReq(); route({ keepScroll: true });
     }
-    else if (act === 'req-copy') {
-      if (!KSB) return;
-      try {
-        await navigator.clipboard.writeText(KSB.buildRequestMessage(REQ));
-        toast('Request message copied ✓');
-      } catch (err) {
-        toast('Could not copy automatically — tap Submit & Send on WhatsApp.');
-      }
-    }
     else if (act === 'req-reset') {
       if (!KSB || !confirm('Clear this request form?')) return;
       REQ = KSB.defaultRequest(user);
+      reqSubmittedMsg = '';
       persistReq(); route({ keepScroll: true });
+    }
+    else if (act === 'admin-filter') {
+      if (!isAdmin) return;
+      adminFilter = el.dataset.val || 'all';
+      route({ keepScroll: true });
+    }
+    else if (act === 'admin-refresh') {
+      if (!isAdmin) return;
+      await refreshCustomRequests();
+      toast('Requests refreshed ✓');
+      route({ keepScroll: true });
+    }
+    else if (act === 'admin-del-req') {
+      if (!isAdmin) return;
+      const id = el.dataset.id;
+      if (!confirm('Delete this request permanently?')) return;
+      try {
+        if (cloud && typeof Remote.deleteCustomRequest === 'function') {
+          await Remote.deleteCustomRequest(id);
+        }
+        MY_REQUESTS = MY_REQUESTS.filter(r => r.id !== id);
+        persistMyRequests();
+        toast('Request deleted');
+        route({ keepScroll: true });
+      } catch (err) {
+        toast('Could not delete: ' + (err.message || 'check connection'));
+      }
     }
     else if (act === 'open-scanner') {
       const nextTarget = el.dataset.target || 'stock';
@@ -2206,12 +2344,54 @@
       const shopName = String(REQ.shopName || '').trim();
       const phone = String(REQ.phone || '').trim();
       if (!shopName) return toast('Please enter your shop name.');
-      if (!phone) return toast('Please enter your WhatsApp / phone number.');
+      if (!phone) return toast('Please enter your phone number.');
+      const entry = Object.assign({}, REQ, {
+        id: uid(),
+        userEmail: user.email || '',
+        status: 'pending',
+        adminNote: '',
+        deliveryUrl: '',
+        createdAt: new Date().toISOString()
+      });
+      reqSaving = true;
+      route({ keepScroll: true });
+      let savedCloud = false;
+      if (cloud && typeof Remote.submitCustomRequest === 'function') {
+        try {
+          await Remote.submitCustomRequest(entry);
+          savedCloud = true;
+        } catch (err) {
+          toast('Could not reach cloud — saved locally on this device.');
+        }
+      }
+      MY_REQUESTS.unshift(entry);
+      persistMyRequests();
+      reqSubmittedMsg = savedCloud
+        ? 'Your request has been sent to the Admin Panel! You can track its status below.'
+        : 'Your request is saved on this device.';
+      REQ = KSB.defaultRequest(user);
       persistReq();
-      const adminPhone = (window.KAAMSETU_CONFIG && window.KAAMSETU_CONFIG.ADMIN_WHATSAPP) || '';
-      const waUrl = KSB.requestWhatsAppUrl(adminPhone, REQ);
-      window.open(waUrl, '_blank', 'noopener');
-      toast('Opening WhatsApp with your request ✓');
+      reqSaving = false;
+      toast('Request submitted ✓');
+      route({ keepScroll: true });
+    }
+    else if (kind === 'admin-save-req') {
+      if (!isAdmin) return;
+      const id = form.dataset.id;
+      const status = f.status || 'pending';
+      const adminNote = String(f.adminNote || '').trim();
+      const deliveryUrl = String(f.deliveryUrl || '').trim();
+      try {
+        if (cloud && typeof Remote.updateCustomRequest === 'function') {
+          await Remote.updateCustomRequest(id, { status, adminNote, deliveryUrl });
+        }
+        const rec = MY_REQUESTS.find(r => r.id === id);
+        if (rec) { rec.status = status; rec.adminNote = adminNote; rec.deliveryUrl = deliveryUrl; persistMyRequests(); }
+        toast('Request updated ✓');
+        route({ keepScroll: true });
+      } catch (err) {
+        toast('Update failed: ' + (err.message || 'check connection'));
+      }
     }
     else if (kind === 'profile') {
       const name = f.name.trim(), shop = f.shop.trim(), gst = (f.gst || '').trim().toUpperCase();

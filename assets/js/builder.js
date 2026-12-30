@@ -1,6 +1,5 @@
-/* KAAMSETU Custom Website & Poster Request Helper
-   Builds a clean, structured WhatsApp message from the shopkeeper's details
-   so the owner receives the order on WhatsApp and builds the website/poster. */
+/* KAAMSETU Custom Website & Poster Request Config
+   Shared constants for the shopkeeper request form and the owner Admin Panel. */
 (function (root) {
   'use strict';
 
@@ -30,14 +29,21 @@
     { key: 'a4_flyer',  name: 'A4 Flyer (Print)',  dim: '1240×1754', icon: '🖨️' }
   ];
 
+  const STATUS_LIST = [
+    { key: 'pending',     label: 'Pending',     cls: 'b-warn' },
+    { key: 'in_progress', label: 'In Progress', cls: 'b-info' },
+    { key: 'completed',   label: 'Completed',   cls: 'b-good' },
+    { key: 'delivered',   label: 'Delivered',   cls: 'b-good' }
+  ];
+
   function defaultRequest(user) {
     const u = user || {};
     return {
-      need: 'both',         // 'both' | 'website' | 'poster'
+      need: 'both',
       shopName: u.shop || '',
       ownerName: u.name || '',
       phone: '',
-      mode: 'sell',         // 'sell' | 'service'
+      mode: 'sell',
       theme: 'emerald',
       uiStyle: 'modern',
       posterFormat: 'square',
@@ -51,55 +57,15 @@
     };
   }
 
-  function buildRequestMessage(req) {
-    const r = Object.assign(defaultRequest(), req || {});
-    const theme = THEMES.find(t => t.key === r.theme) || THEMES[0];
-    const style = UI_STYLES.find(s => s.key === r.uiStyle) || UI_STYLES[0];
-    const pFmt = POSTER_FORMATS.find(f => f.key === r.posterFormat) || POSTER_FORMATS[0];
-    const needLabel = r.need === 'website'
-      ? 'Website Only'
-      : r.need === 'poster'
-        ? 'Poster Only'
-        : 'Both (Website + Poster)';
-
-    const lines = [
-      '🆕 *New Custom Order — KAAMSETU*',
-      '',
-      `*Order Type:* ${needLabel}`,
-      `*Shop Name:* ${String(r.shopName || '—').trim()}`,
-      `*Owner Name:* ${String(r.ownerName || '—').trim()}`,
-      `*Shopkeeper Phone:* ${String(r.phone || '—').trim()}`,
-      `*Business Type:* ${r.mode === 'service' ? 'Service Shop (Salon / Parlour / Repair / Booking)' : 'Selling Store (Products / Online Shop)'}`,
-      `*Preferred Color:* ${theme.name} (${theme.primary})`,
-      `*UI Style:* ${style.name}`
-    ];
-
-    if (r.need !== 'website') {
-      lines.push(`*Poster Site / Size:* ${pFmt.name} (${pFmt.dim})`);
-    }
-    if (String(r.tagline || '').trim()) lines.push(`*Tagline:* ${r.tagline.trim()}`);
-    if (String(r.offer || '').trim()) lines.push(`*Offer / Headline:* ${r.offer.trim()}`);
-    if (String(r.address || '').trim()) lines.push(`*Address:* ${r.address.trim()}`);
-    if (String(r.hours || '').trim()) lines.push(`*Opening Hours:* ${r.hours.trim()}`);
-    if (String(r.upiId || '').trim()) lines.push(`*UPI ID:* ${r.upiId.trim()}`);
-    if (String(r.itemsText || '').trim()) {
-      lines.push('', `*${r.mode === 'service' ? 'Services / Features' : 'Products / Items'}:*`, r.itemsText.trim());
-    }
-    if (String(r.notes || '').trim()) {
-      lines.push('', '*How I want it (Details):*', r.notes.trim());
-    }
-    lines.push('', '📷 I will attach my shop photos below in this chat.', 'Please build this and send it back. Thank you! 🙏');
-    return lines.join('\n');
+  function statusMeta(key) {
+    return STATUS_LIST.find(s => s.key === key) || STATUS_LIST[0];
   }
 
-  function requestWhatsAppUrl(adminPhone, req) {
-    const digits = String(adminPhone || '').replace(/\D+/g, '');
-    const waNum = digits ? (digits.length === 10 ? '91' + digits : digits) : '';
-    const msg = buildRequestMessage(req);
-    return `https://wa.me/${waNum}?text=${encodeURIComponent(msg)}`;
+  function needLabel(key) {
+    return key === 'website' ? 'Website Only' : key === 'poster' ? 'Poster Only' : 'Website + Poster';
   }
 
-  const api = { THEMES, UI_STYLES, POSTER_FORMATS, defaultRequest, buildRequestMessage, requestWhatsAppUrl };
+  const api = { THEMES, UI_STYLES, POSTER_FORMATS, STATUS_LIST, defaultRequest, statusMeta, needLabel };
   root.KS_BUILDER = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof globalThis !== 'undefined' ? globalThis : window);

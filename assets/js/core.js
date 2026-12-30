@@ -238,10 +238,10 @@
       if (rows.length) { const { error } = await c.from('bills').upsert(rows); if (error) throw error; }
       if (removed.length) { const { error } = await c.from('bills').delete().in('id', removed); if (error) throw error; }
     },
-    // True when the error smells like "table does not exist yet" — bills/stock then stay browser-local.
+    // True when the error smells like "table does not exist yet" — stays browser-local.
     isMissingTable(err) {
       const msg = String((err && (err.message || err.code || err)) || '');
-      return /42P01|does not exist|relation .* (bills|stock)/i.test(msg);
+      return /42P01|does not exist|relation .* (bills|stock|custom_requests)/i.test(msg);
     },
     async loadStock() {
       const { data, error } = await sb().from('stock').select('*').order('name', { ascending: true });
@@ -260,6 +260,57 @@
         buy_price: num(s.buyPrice), sell_price: num(s.sellPrice), min_qty: num(s.minQty)
       }));
       const { error } = await sb().from('stock').upsert(payload);
+      if (error) throw error;
+    },
+    async loadCustomRequests() {
+      const { data, error } = await sb().from('custom_requests').select('*').order('created_at', { ascending: false });
+      if (error) throw error;
+      return (data || []).map(r => ({
+        id: r.id, userId: r.user_id || '', userEmail: r.user_email || '',
+        need: r.need || 'both', shopName: r.shop_name || '', ownerName: r.owner_name || '',
+        phone: r.phone || '', mode: r.mode || 'sell', theme: r.theme || 'emerald',
+        uiStyle: r.ui_style || 'modern', posterFormat: r.poster_format || 'square',
+        tagline: r.tagline || '', offer: r.offer || '', address: r.address || '',
+        hours: r.hours || '', upiId: r.upi_id || '', itemsText: r.items_text || '',
+        notes: r.notes || '', status: r.status || 'pending',
+        adminNote: r.admin_note || '', deliveryUrl: r.delivery_url || '',
+        createdAt: r.created_at || '', updatedAt: r.updated_at || ''
+      }));
+    },
+    async submitCustomRequest(row) {
+      const payload = {
+        id: row.id,
+        user_email: row.userEmail || '',
+        need: row.need || 'both',
+        shop_name: row.shopName || '',
+        owner_name: row.ownerName || '',
+        phone: row.phone || '',
+        mode: row.mode || 'sell',
+        theme: row.theme || 'emerald',
+        ui_style: row.uiStyle || 'modern',
+        poster_format: row.posterFormat || 'square',
+        tagline: row.tagline || '',
+        offer: row.offer || '',
+        address: row.address || '',
+        hours: row.hours || '',
+        upi_id: row.upiId || '',
+        items_text: row.itemsText || '',
+        notes: row.notes || '',
+        status: 'pending'
+      };
+      const { error } = await sb().from('custom_requests').insert(payload);
+      if (error) throw error;
+    },
+    async updateCustomRequest(id, patch) {
+      const payload = { updated_at: new Date().toISOString() };
+      if (patch.status != null) payload.status = patch.status;
+      if (patch.adminNote != null) payload.admin_note = patch.adminNote;
+      if (patch.deliveryUrl != null) payload.delivery_url = patch.deliveryUrl;
+      const { error } = await sb().from('custom_requests').update(payload).eq('id', id);
+      if (error) throw error;
+    },
+    async deleteCustomRequest(id) {
+      const { error } = await sb().from('custom_requests').delete().eq('id', id);
       if (error) throw error;
     },
     async push(prev, next) {

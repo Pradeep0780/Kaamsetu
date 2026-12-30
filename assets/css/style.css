@@ -954,6 +954,18 @@ footer{background:#fff}
   max-height:540px;overflow:auto;
 }
 .req-submit-bar{padding:4px 0 8px}
+.req-my-list{display:flex;flex-direction:column;gap:10px}
+.req-my-card{padding:12px;border:1px solid var(--line);border-radius:12px;background:#f8fafc}
+.req-my-top{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px}
+.req-admin-note{margin-top:8px;padding:8px 10px;border-radius:8px;background:#ecfdf5;color:#065f46;font-size:12.5px}
+.adm-list{display:flex;flex-direction:column;gap:14px}
+.adm-card{border:1px solid var(--line);border-radius:14px;padding:16px;background:#f8fafc}
+.adm-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.adm-head h4{margin:0 0 4px;font-size:17px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.adm-meta-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:6px 14px;margin-top:12px;padding:10px 12px;background:#fff;border:1px solid var(--line);border-radius:10px;font-size:13px}
+.adm-block{margin-top:10px;font-size:13px}
+.adm-block pre{margin:4px 0 0;padding:10px 12px;background:#fff;border:1px solid var(--line);border-radius:10px;font-family:inherit;white-space:pre-wrap;word-break:break-word}
+.adm-update-form{margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
 @media (max-width:1024px){
   .bld-layout{grid-template-columns:1fr}
   .bld-preview-col{position:static}

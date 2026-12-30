@@ -665,11 +665,28 @@
     "WhatsApp message preview": "व्हाट्सऐप मैसेज प्रिव्यू",
     "Copy message": "मैसेज कॉपी करें",
     "Request message copied ✓": "मैसेज कॉपी हो गया ✓",
-    "Opening WhatsApp with your request ✓": "आपका ऑर्डर लेकर व्हाट्सऐप खुल रहा है ✓"
+    "Opening WhatsApp with your request ✓": "आपका ऑर्डर लेकर व्हाट्सऐप खुल रहा है ✓",
+    "Submit Request": "अनुरोध सबमिट करें",
+    "Submitting…": "सबमिट हो रहा है…",
+    "Submitted ✓": "सबमिट हो गया ✓",
+    "Request submitted ✓": "अनुरोध सबमिट हो गया ✓",
+    "My Requests": "मेरे अनुरोध",
+    "Admin Panel": "एडमिन पैनल",
+    "Shopkeeper Requests": "दुकानदारों के अनुरोध",
+    "Total requests": "कुल अनुरोध",
+    "In Progress": "चालू है",
+    "Completed": "पूरा हुआ",
+    "Delivered": "डिलीवर हुआ",
+    "Done / Delivered": "पूरा / डिलीवर",
+    "Save update": "अपडेट सेव करें",
+    "Request updated ✓": "अनुरोध अपडेट हो गया ✓",
+    "Request deleted": "अनुरोध हटाया गया",
+    "Open Delivered Link": "तैयार लिंक खोलें",
+    "Fill how you want your website & poster — submit and our team will build it for you": "बताएँ आपको कैसी वेबसाइट और पोस्टर चाहिए — सबमिट करें और हमारी टीम उसे तैयार करेगी"
   };
 
   /* ---------- regex rules for interpolated strings ---------- */
-  const PFX = { Profit: "मुनाफ़ा", Loss: "नुकसान", Investment: "निवेश", Lend: "उधार", Overview: "सारांश", Settings: "सेटिंग्स", Bill: "बिल", Stock: "स्टॉक", "Scan Bill": "बिल स्कैन करें", "Shop Builder": "शॉप बिल्डर", "Website & Poster": "वेबसाइट और पोस्टर", Parties: "पार्टी", Reports: "रिपोर्ट" };
+  const PFX = { Profit: "मुनाफ़ा", Loss: "नुकसान", Investment: "निवेश", Lend: "उधार", Overview: "सारांश", Settings: "सेटिंग्स", Bill: "बिल", Stock: "स्टॉक", "Scan Bill": "बिल स्कैन करें", "Shop Builder": "शॉप बिल्डर", "Website & Poster": "वेबसाइट और पोस्टर", "Admin Panel": "एडमिन पैनल", Parties: "पार्टी", Reports: "रिपोर्ट" };
   const RULES = [
     [/^([▲▼] \d+%) vs (.+)$/, "$1 बनाम $2"],
     [/^Same as (.+)$/, "$1 जैसा ही"],

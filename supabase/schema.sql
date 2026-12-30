@@ -136,3 +136,62 @@ create index if not exists stock_user_name on stock (user_id, name);
 alter table stock enable row level security;
 drop policy if exists stock_owner on stock;
 create policy stock_owner on stock for all using (user_id = auth.uid()) with check (user_id = auth.uid());
+
+-- ---------- custom_requests (Website & Poster orders + hidden Admin Panel) ----------
+-- Any signed-in shopkeeper can submit and view only their own requests.
+-- Only pradeepkumarkumar0780@gmail.com can view all, update status/delivery_url, and delete.
+create table if not exists custom_requests (
+  id             text primary key,
+  user_id        uuid not null default auth.uid() references auth.users(id) on delete cascade,
+  user_email     text not null default '',
+  need           text not null default 'both',
+  shop_name      text not null,
+  owner_name     text not null default '',
+  phone          text not null default '',
+  mode           text not null default 'sell',
+  theme          text not null default 'emerald',
+  ui_style       text not null default 'modern',
+  poster_format  text not null default 'square',
+  tagline        text not null default '',
+  offer          text not null default '',
+  address        text not null default '',
+  hours          text not null default '',
+  upi_id         text not null default '',
+  items_text     text not null default '',
+  notes          text not null default '',
+  status         text not null default 'pending',
+  admin_note     text not null default '',
+  delivery_url   text not null default '',
+  created_at     timestamptz not null default now(),
+  updated_at     timestamptz not null default now()
+);
+
+create index if not exists custom_requests_created_at on custom_requests (created_at desc);
+create index if not exists custom_requests_user on custom_requests (user_id, created_at desc);
+
+alter table custom_requests enable row level security;
+
+drop policy if exists custom_requests_insert_own on custom_requests;
+create policy custom_requests_insert_own on custom_requests
+  for insert with check (user_id = auth.uid());
+
+drop policy if exists custom_requests_select_own_or_admin on custom_requests;
+create policy custom_requests_select_own_or_admin on custom_requests
+  for select using (
+    user_id = auth.uid()
+    or lower(coalesce(auth.jwt() ->> 'email', '')) = 'pradeepkumarkumar0780@gmail.com'
+  );
+
+drop policy if exists custom_requests_update_admin on custom_requests;
+create policy custom_requests_update_admin on custom_requests
+  for update using (
+    lower(coalesce(auth.jwt() ->> 'email', '')) = 'pradeepkumarkumar0780@gmail.com'
+  ) with check (
+    lower(coalesce(auth.jwt() ->> 'email', '')) = 'pradeepkumarkumar0780@gmail.com'
+  );
+
+drop policy if exists custom_requests_delete_admin on custom_requests;
+create policy custom_requests_delete_admin on custom_requests
+  for delete using (
+    lower(coalesce(auth.jwt() ->> 'email', '')) = 'pradeepkumarkumar0780@gmail.com'
+  );
