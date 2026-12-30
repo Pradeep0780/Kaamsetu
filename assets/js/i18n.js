@@ -600,6 +600,7 @@
     "+ Add photo": "+ फोटो जोड़ें",
     "Tagline / short intro": "टैगलाइन / छोटा परिचय",
     "Opening hours": "खुलने का समय",
+    "Offer banner": "ऑफ़र बैनर",
     "2. What type of business?": "2. आपकी दुकान किस तरह की है?",
     "Selling Store": "सामान बेचने की दुकान",
     "Add products with icons, prices & WhatsApp cart ordering": "आइकन और दाम के साथ सामान जोड़ें और व्हाट्सऐप ऑर्डर पाएँ",

@@ -1135,6 +1135,10 @@
               <div class="field"><label for="bld-addr">Address</label><input id="bld-addr" data-bld-field="address" value="${esc(BUILDER.address || '')}" placeholder="Market road, city"></div>
               <div class="field"><label for="bld-hours">Opening hours</label><input id="bld-hours" data-bld-field="hours" value="${esc(BUILDER.hours || '')}" placeholder="9 AM – 9 PM"></div>
             </div>
+            <div class="grid2">
+              <div class="field"><label for="bld-upi">UPI ID <span class="muted" style="font-weight:500">(optional · Pay button)</span></label><input id="bld-upi" data-bld-field="upiId" value="${esc(BUILDER.upiId || '')}" placeholder="myshop@upi"></div>
+              <div class="field"><label for="bld-offer">Offer banner <span class="muted" style="font-weight:500">(optional)</span></label><input id="bld-offer" data-bld-field="offer" value="${esc(BUILDER.offer || '')}" placeholder="e.g. Free delivery above ₹499"></div>
+            </div>
             <div class="field" style="margin-bottom:8px">
               <label>Shop photos <span class="muted" style="font-weight:500">(${photos.length}/4)</span></label>
               <div class="bld-photo-row">

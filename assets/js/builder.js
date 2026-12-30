@@ -1,4 +1,5 @@
-/* KAAMSETU Shop App Builder — turns any shop's photos, items/services & chosen UI theme into a standalone HTML mini-app */
+/* KAAMSETU Shop App Builder — turns any shop's photos, items/services & chosen UI theme
+   into a fully deployable, zero-dependency, PWA-ready standalone HTML mini-app. */
 (function (root) {
   'use strict';
 
@@ -35,11 +36,13 @@
       tagline: '',
       mode: 'sell', // 'sell' | 'service'
       phone: '',
+      upiId: '',
+      offer: '',
       address: '',
       hours: '9:00 AM – 9:00 PM',
       theme: 'emerald',
       uiStyle: 'modern',
-      features: '', // comma-separated highlights for service shops
+      features: '', // comma-separated highlights
       photos: [],   // array of compressed data URLs (max 4)
       items: []     // [{ name, price, meta, icon }]
     };
@@ -52,6 +55,8 @@
         tagline: 'Modern cuts, beard styling & grooming for men',
         mode: 'service',
         phone: '9876543210',
+        upiId: 'royallook@upi',
+        offer: 'Flat ₹50 off on Haircut + Beard Combo this week!',
         address: 'Main Market Road, Near Metro Gate 2',
         hours: '10:00 AM – 9:30 PM',
         theme: 'slate',
@@ -72,6 +77,8 @@
       tagline: 'Fresh groceries delivered fast to your doorstep',
       mode: 'sell',
       phone: '9876543210',
+      upiId: 'sharmamart@upi',
+      offer: 'Free home delivery on orders above ₹499!',
       address: 'Shop 12, Gandhi Nagar Main Bazaar',
       hours: '7:30 AM – 10:00 PM',
       theme: 'emerald',
@@ -93,10 +100,18 @@
     const theme = THEMES.find(t => t.key === c.theme) || THEMES[0];
     const style = UI_STYLES.some(s => s.key === c.uiStyle) ? c.uiStyle : 'modern';
     const isService = c.mode === 'service';
-    const shop = escHtml(c.shopName || (isService ? 'My Service Shop' : 'My Online Shop'));
-    const tagline = escHtml(c.tagline || (isService ? 'Book your appointment directly on WhatsApp' : 'Browse items & order directly on WhatsApp'));
-    const phoneDigits = String(c.phone || '').replace(/\D+/g, '');
+    const rawName = String(c.shopName || (isService ? 'My Service Shop' : 'My Online Shop')).trim();
+    const rawTag = String(c.tagline || (isService ? 'Book your appointment directly on WhatsApp' : 'Browse items & order directly on WhatsApp')).trim();
+    const shop = escHtml(rawName);
+    const tagline = escHtml(rawTag);
+    const rawPhone = String(c.phone || '').trim();
+    const phoneDigits = rawPhone.replace(/\D+/g, '');
     const waPhone = phoneDigits ? (phoneDigits.length === 10 ? '91' + phoneDigits : phoneDigits) : '';
+    const upiId = String(c.upiId || '').trim();
+    const validUpi = /^[a-zA-Z0-9._-]{2,}@[a-zA-Z0-9.-]{2,}$/.test(upiId) ? upiId : '';
+    const offer = String(c.offer || '').trim();
+    const address = String(c.address || '').trim();
+    const mapsUrl = address ? 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(address) : '';
     const features = String(c.features || '')
       .split(',')
       .map(s => s.trim())
@@ -104,23 +119,34 @@
     const photos = Array.isArray(c.photos) ? c.photos.filter(Boolean) : [];
     const items = Array.isArray(c.items) ? c.items.filter(it => it && String(it.name || '').trim()) : [];
     const radius = style === 'bold' ? '20px' : style === 'classic' ? '6px' : '14px';
-    const cardBorder = style === 'classic' ? '1.5px solid #cbd5e1' : '1px solid #e2e8f0';
+    const cardBorder = style === 'classic' ? '1.5px solid var(--line-strong)' : '1px solid var(--line)';
     const cardShadow = style === 'classic' ? 'none' : '0 8px 24px rgba(15,23,42,.06)';
     const heroBg = style === 'bold'
       ? `linear-gradient(135deg, ${theme.primary} 0%, ${theme.primaryDark} 100%)`
       : style === 'classic'
-        ? '#ffffff'
-        : `linear-gradient(180deg, ${theme.soft} 0%, #ffffff 100%)`;
-    const heroInk = style === 'bold' ? '#ffffff' : '#0f172a';
-    const heroSub = style === 'bold' ? 'rgba(255,255,255,.88)' : '#475569';
+        ? 'var(--card)'
+        : `linear-gradient(180deg, var(--soft) 0%, var(--card) 100%)`;
+    const heroInk = style === 'bold' ? '#ffffff' : 'var(--ink)';
+    const heroSub = style === 'bold' ? 'rgba(255,255,255,.88)' : 'var(--muted)';
+    const favEmoji = isService ? '✂️' : '🛍️';
     const safeItemsJson = JSON.stringify(items.map(it => ({
       name: String(it.name || '').trim(),
       price: Math.max(0, Number(it.price) || 0),
       meta: String(it.meta || '').trim(),
       icon: String(it.icon || (isService ? '✂️' : '🛍️'))
     }))).replace(/</g, '\\u003c');
+    const storageKey = 'ksapp:' + rawName.toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 32);
+    const manifestObj = {
+      name: rawName,
+      short_name: rawName.slice(0, 14),
+      description: rawTag,
+      start_url: '.',
+      display: 'standalone',
+      background_color: '#f8fafc',
+      theme_color: theme.primary
+    };
+    const manifestHref = 'data:application/manifest+json;charset=utf-8,' + encodeURIComponent(JSON.stringify(manifestObj));
 
-    const favEmoji = isService ? '✂️' : '🛍️';
     return `<!doctype html>
 <html lang="en">
 <head>
@@ -129,92 +155,206 @@
 <title>${shop}</title>
 <meta name="description" content="${tagline}">
 <meta name="theme-color" content="${theme.primary}">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="${shop}">
 <meta property="og:title" content="${shop}">
 <meta property="og:description" content="${tagline}">
 <meta property="og:type" content="website">
+<link rel="manifest" href="${manifestHref}">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>${favEmoji}</text></svg>">
 <style>
+  :root{
+    --bg:#f8fafc;--card:#ffffff;--ink:#0f172a;--muted:#64748b;
+    --line:#e2e8f0;--line-strong:#cbd5e1;--soft:${theme.soft};
+    --pri:${theme.primary};--pri-d:${theme.primaryDark};
+  }
+  [data-theme="dark"]{
+    --bg:#0b1120;--card:#131c31;--ink:#f1f5f9;--muted:#94a3b8;
+    --line:#243049;--line-strong:#334155;--soft:rgba(255,255,255,.08);
+  }
   *{box-sizing:border-box}
-  body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:#f8fafc;color:#0f172a;line-height:1.45;padding-bottom:88px}
-  .wrap{max-width:860px;margin:0 auto;padding:16px}
-  .hero{background:${heroBg};color:${heroInk};border:${cardBorder};border-radius:${radius};padding:24px 20px;box-shadow:${cardShadow};margin-bottom:18px}
-  .hero-top{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
-  .badge{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;font-size:12px;font-weight:700;background:${style === 'bold' ? 'rgba(255,255,255,.2)' : theme.soft};color:${style === 'bold' ? '#fff' : theme.primary}}
+  body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink);line-height:1.45;padding-bottom:96px;transition:background .2s,color .2s}
+  .wrap{max-width:880px;margin:0 auto;padding:16px}
+  .offer-bar{background:var(--pri);color:#fff;text-align:center;font-size:13px;font-weight:700;padding:8px 12px;border-radius:12px;margin-bottom:12px}
+  .hero{background:${heroBg};color:${heroInk};border:${cardBorder};border-radius:${radius};padding:22px 20px;box-shadow:${cardShadow};margin-bottom:14px}
+  .hero-top{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+  .hero-right{display:flex;align-items:center;gap:8px}
+  .badge{display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:999px;font-size:12px;font-weight:700;background:${style === 'bold' ? 'rgba(255,255,255,.2)' : 'var(--soft)'};color:${style === 'bold' ? '#fff' : 'var(--pri)'}}
+  .icon-btn{border:none;cursor:pointer;width:34px;height:34px;border-radius:999px;display:grid;place-items:center;font-size:15px;background:${style === 'bold' ? 'rgba(255,255,255,.2)' : 'var(--card)'};color:${style === 'bold' ? '#fff' : 'var(--ink)'};border:1px solid ${style === 'bold' ? 'rgba(255,255,255,.25)' : 'var(--line)'}}
   h1{margin:10px 0 6px;font-size:clamp(24px,5vw,34px);letter-spacing:-.02em}
   .sub{margin:0;color:${heroSub};font-size:15px;max-width:560px}
-  .meta{margin-top:14px;display:flex;flex-wrap:wrap;gap:10px 18px;font-size:13px;color:${heroSub}}
-  .gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px;margin-bottom:18px}
-  .gallery img{width:100%;height:130px;object-fit:cover;border-radius:${radius};border:${cardBorder};background:#fff}
-  .feats{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:18px}
-  .feat{background:#fff;border:${cardBorder};border-radius:999px;padding:6px 12px;font-size:13px;font-weight:600;color:#334155}
+  .meta{margin-top:12px;display:flex;flex-wrap:wrap;gap:8px 16px;font-size:13px;color:${heroSub}}
+  .quick-row{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}
+  .qbtn{display:inline-flex;align-items:center;gap:6px;padding:8px 13px;border-radius:999px;font-size:13px;font-weight:700;text-decoration:none;cursor:pointer;background:var(--card);color:var(--ink);border:${cardBorder};font-family:inherit}
+  .qbtn:hover{border-color:var(--pri);color:var(--pri)}
+  .gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px;margin-bottom:16px}
+  .gallery img{width:100%;height:132px;object-fit:cover;border-radius:${radius};border:${cardBorder};background:var(--card)}
+  .feats{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}
+  .feat{background:var(--card);border:${cardBorder};border-radius:999px;padding:6px 12px;font-size:13px;font-weight:600;color:var(--ink)}
+  .search-wrap{margin-bottom:14px}
+  .search{width:100%;padding:11px 14px;border-radius:12px;border:${cardBorder};background:var(--card);color:var(--ink);font:inherit;font-size:14px}
+  .search:focus{outline:none;border-color:var(--pri);box-shadow:0 0 0 3px var(--soft)}
   .sec-title{font-size:18px;margin:0 0 12px;display:flex;align-items:center;justify-content:space-between}
   .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px}
-  .card{background:#fff;border:${cardBorder};border-radius:${radius};padding:14px;box-shadow:${cardShadow};display:flex;flex-direction:column;gap:10px}
+  .card{background:var(--card);border:${cardBorder};border-radius:${radius};padding:14px;box-shadow:${cardShadow};display:flex;flex-direction:column;gap:10px}
   .card-top{display:flex;align-items:flex-start;gap:10px}
-  .ico{width:42px;height:42px;flex:0 0 42px;border-radius:12px;background:${theme.soft};display:grid;place-items:center;font-size:22px}
+  .ico{width:42px;height:42px;flex:0 0 42px;border-radius:12px;background:var(--soft);display:grid;place-items:center;font-size:22px}
   .name{font-weight:700;font-size:15px}
-  .item-meta{font-size:12px;color:#64748b;margin-top:2px}
+  .item-meta{font-size:12px;color:var(--muted);margin-top:2px}
   .card-foot{display:flex;align-items:center;justify-content:space-between;margin-top:auto}
-  .price{font-size:17px;font-weight:800;color:${theme.primary}}
-  .btn{border:none;cursor:pointer;font:inherit;font-weight:700;font-size:13px;padding:8px 14px;border-radius:${style === 'bold' ? '999px' : '10px'};background:${theme.primary};color:#fff;transition:transform .12s ease,opacity .12s ease}
+  .price{font-size:17px;font-weight:800;color:var(--pri)}
+  .btn{border:none;cursor:pointer;font:inherit;font-weight:700;font-size:13px;padding:9px 14px;border-radius:${style === 'bold' ? '999px' : '10px'};background:var(--pri);color:#fff;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:6px;transition:transform .12s,opacity .12s}
   .btn:hover{opacity:.92}
   .btn:active{transform:scale(.97)}
-  .btn-soft{background:${theme.soft};color:${theme.primary}}
-  .qty-box{display:inline-flex;align-items:center;gap:6px;background:${theme.soft};border-radius:${style === 'bold' ? '999px' : '10px'};padding:3px 6px}
-  .qty-box button{border:none;background:${theme.primary};color:#fff;width:24px;height:24px;border-radius:999px;font-weight:800;cursor:pointer}
-  .qty-box span{min-width:18px;text-align:center;font-weight:700;color:${theme.primary}}
-  .bar{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid #e2e8f0;padding:12px 16px;box-shadow:0 -8px 24px rgba(15,23,42,.08)}
-  .bar-in{max-width:860px;margin:0 auto;display:flex;align-items:center;justify-content:space-between;gap:12px}
-  .bar-sum b{font-size:17px;color:${theme.primary}}
-  .empty{padding:24px;text-align:center;background:#fff;border:${cardBorder};border-radius:${radius};color:#64748b}
-  footer{text-align:center;font-size:12px;color:#94a3b8;margin-top:24px}
+  .btn-soft{background:var(--soft);color:var(--pri)}
+  .btn-out{background:transparent;color:var(--ink);border:${cardBorder}}
+  .qty-box{display:inline-flex;align-items:center;gap:6px;background:var(--soft);border-radius:${style === 'bold' ? '999px' : '10px'};padding:3px 6px}
+  .qty-box button{border:none;background:var(--pri);color:#fff;width:24px;height:24px;border-radius:999px;font-weight:800;cursor:pointer}
+  .qty-box span{min-width:18px;text-align:center;font-weight:700;color:var(--pri)}
+  .bar{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);padding:12px 16px;box-shadow:0 -8px 24px rgba(15,23,42,.1);z-index:20}
+  .bar-in{max-width:880px;margin:0 auto;display:flex;align-items:center;justify-content:space-between;gap:12px}
+  .bar-sum b{font-size:17px;color:var(--pri)}
+  .modal-bg{position:fixed;inset:0;background:rgba(15,23,42,.55);display:none;align-items:center;justify-content:center;padding:16px;z-index:40}
+  .modal-bg.open{display:flex}
+  .modal{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:18px;width:100%;max-width:440px;max-height:90vh;overflow:auto;padding:20px;box-shadow:0 24px 60px rgba(15,23,42,.3)}
+  .modal-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+  .modal-head h3{margin:0;font-size:18px}
+  .field{margin-bottom:10px}
+  .field label{display:block;font-size:12px;font-weight:700;color:var(--muted);margin-bottom:4px}
+  .field input,.field textarea{width:100%;padding:9px 11px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:inherit;font-size:14px}
+  .order-lines{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:12px;font-size:13px}
+  .order-line{display:flex;justify-content:space-between;padding:4px 0}
+  .order-total{display:flex;justify-content:space-between;border-top:1px solid var(--line);margin-top:6px;padding-top:6px;font-weight:800;font-size:15px}
+  .modal-actions{display:flex;flex-direction:column;gap:8px;margin-top:12px}
+  .hist-item{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:8px;background:var(--bg);font-size:13px}
+  .empty{padding:24px;text-align:center;background:var(--card);border:${cardBorder};border-radius:${radius};color:var(--muted)}
+  .toast{position:fixed;left:50%;bottom:84px;transform:translateX(-50%);background:#0f172a;color:#fff;padding:8px 14px;border-radius:999px;font-size:13px;font-weight:600;display:none;z-index:60}
+  .toast.show{display:block}
+  footer{text-align:center;font-size:12px;color:var(--muted);margin-top:26px}
 </style>
 </head>
 <body>
 <div class="wrap">
+  ${offer ? `<div class="offer-bar">🎉 ${escHtml(offer)}</div>` : ''}
   <header class="hero">
     <div class="hero-top">
       <span class="badge">${isService ? '✨ Services & Booking' : '🛍️ Online Store'}</span>
-      ${c.hours ? `<span class="badge">🕒 ${escHtml(c.hours)}</span>` : ''}
+      <div class="hero-right">
+        ${c.hours ? `<span class="badge">🕒 ${escHtml(c.hours)}</span>` : ''}
+        <button class="icon-btn" id="themeBtn" type="button" title="Toggle theme" aria-label="Toggle dark mode">🌙</button>
+      </div>
     </div>
     <h1>${shop}</h1>
     <p class="sub">${tagline}</p>
     <div class="meta">
-      ${c.address ? `<span>📍 ${escHtml(c.address)}</span>` : ''}
-      ${c.phone ? `<span>📞 ${escHtml(c.phone)}</span>` : ''}
+      ${address ? `<span>📍 ${escHtml(address)}</span>` : ''}
+      ${rawPhone ? `<span>📞 ${escHtml(rawPhone)}</span>` : ''}
     </div>
   </header>
 
-  ${photos.length ? `<div class="gallery">${photos.map(src => `<img src="${src}" alt="${shop}">`).join('')}</div>` : ''}
+  <div class="quick-row">
+    ${rawPhone ? `<a class="qbtn" href="tel:${escHtml(phoneDigits)}">📞 Call</a>` : ''}
+    ${waPhone ? `<a class="qbtn" href="https://wa.me/${waPhone}" target="_blank" rel="noopener">💬 WhatsApp</a>` : ''}
+    ${mapsUrl ? `<a class="qbtn" href="${mapsUrl}" target="_blank" rel="noopener">📍 Directions</a>` : ''}
+    <button class="qbtn" id="histBtn" type="button">🧾 ${isService ? 'Bookings' : 'Orders'}</button>
+    <button class="qbtn" id="shareBtn" type="button">🔗 Share</button>
+  </div>
 
+  ${photos.length ? `<div class="gallery">${photos.map(src => `<img src="${src}" alt="${shop}">`).join('')}</div>` : ''}
   ${features.length ? `<div class="feats">${features.map(f => `<span class="feat">✓ ${escHtml(f)}</span>`).join('')}</div>` : ''}
 
-  <h2 class="sec-title"><span>${isService ? 'Our Services' : 'Products'}</span><span style="font-size:13px;color:#64748b;font-weight:600">${items.length} available</span></h2>
+  <div class="search-wrap">
+    <input class="search" id="searchBox" type="search" placeholder="${isService ? 'Search services…' : 'Search products…'}" aria-label="Search">
+  </div>
+
+  <h2 class="sec-title"><span>${isService ? 'Our Services' : 'Products'}</span><span id="itemCount" style="font-size:13px;color:var(--muted);font-weight:600">${items.length} available</span></h2>
   <div id="catalog" class="grid"></div>
-  ${items.length ? '' : `<div class="empty">No ${isService ? 'services' : 'products'} added yet.</div>`}
+  <div id="emptyBox" class="empty" style="display:none">No matching ${isService ? 'services' : 'products'} found.</div>
   <footer>Powered by KAAMSETU</footer>
 </div>
 
 <div class="bar">
   <div class="bar-in">
-    <div class="bar-sum" id="barSummary"><span style="font-size:13px;color:#64748b">${isService ? 'Select services to book' : 'Add items to order'}</span></div>
-    <button class="btn" id="waBtn" type="button">${isService ? 'Book on WhatsApp' : 'Order on WhatsApp'}</button>
+    <div class="bar-sum" id="barSummary"><span style="font-size:13px;color:var(--muted)">${isService ? 'Select services to book' : 'Add items to order'}</span></div>
+    <button class="btn" id="openCheckout" type="button">${isService ? 'Book Now' : 'Checkout'}</button>
   </div>
 </div>
 
+<div class="modal-bg" id="checkoutModal" role="dialog" aria-modal="true">
+  <div class="modal">
+    <div class="modal-head"><h3>${isService ? 'Confirm Booking' : 'Confirm Order'}</h3><button class="icon-btn" id="closeCheckout" type="button">×</button></div>
+    <div class="order-lines" id="orderLines"></div>
+    <div class="field"><label for="custName">Your Name</label><input id="custName" placeholder="Enter your name"></div>
+    <div class="field"><label for="custPhone">Mobile Number</label><input id="custPhone" type="tel" placeholder="10-digit mobile"></div>
+    <div class="field"><label for="custNote">${isService ? 'Preferred Date / Time' : 'Delivery Address / Note'}</label><textarea id="custNote" rows="2" placeholder="${isService ? 'e.g. Today 5:30 PM' : 'Flat / street / landmark'}"></textarea></div>
+    <div class="modal-actions">
+      <button class="btn" id="sendWaBtn" type="button">${isService ? 'Send Booking on WhatsApp' : 'Send Order on WhatsApp'}</button>
+      ${validUpi ? `<a class="btn btn-soft" id="upiPayBtn" href="#">💳 Pay via UPI</a>` : ''}
+      <button class="btn btn-out" id="cancelCheckout" type="button">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-bg" id="histModal" role="dialog" aria-modal="true">
+  <div class="modal">
+    <div class="modal-head"><h3>${isService ? 'Recent Bookings' : 'Recent Orders'}</h3><button class="icon-btn" id="closeHist" type="button">×</button></div>
+    <div id="histList"></div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
 <script>
-  const SHOP_NAME = ${JSON.stringify(c.shopName || 'My Shop').replace(/</g, '\\u003c')};
+  const SHOP_NAME = ${JSON.stringify(rawName).replace(/</g, '\\u003c')};
   const WA_PHONE = ${JSON.stringify(waPhone)};
+  const UPI_ID = ${JSON.stringify(validUpi)};
   const IS_SERVICE = ${isService ? 'true' : 'false'};
+  const STORE_KEY = ${JSON.stringify(storageKey)};
   const ITEMS = ${safeItemsJson};
   const CART = {};
   const catalog = document.getElementById('catalog');
+  const emptyBox = document.getElementById('emptyBox');
+  const itemCount = document.getElementById('itemCount');
   const barSummary = document.getElementById('barSummary');
-  const waBtn = document.getElementById('waBtn');
+  const searchBox = document.getElementById('searchBox');
+  const toastEl = document.getElementById('toast');
   const fmt = n => '₹' + Number(n || 0).toLocaleString('en-IN');
+  const esc = s => String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  const showToast = m => { toastEl.textContent = m; toastEl.classList.add('show'); setTimeout(() => toastEl.classList.remove('show'), 2200); };
+
+  const loadJson = (k, fb) => { try { return JSON.parse(localStorage.getItem(k)) || fb; } catch (e) { return fb; } };
+  const saveJson = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
+
+  // Dark / Light mode
+  const themeBtn = document.getElementById('themeBtn');
+  const applyTheme = t => {
+    document.documentElement.setAttribute('data-theme', t);
+    themeBtn.textContent = t === 'dark' ? '☀️' : '🌙';
+    saveJson(STORE_KEY + ':theme', t);
+  };
+  applyTheme(loadJson(STORE_KEY + ':theme', 'light'));
+  themeBtn.addEventListener('click', () => applyTheme(document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark'));
+
+  function getSelected() {
+    const out = [];
+    let total = 0, count = 0;
+    Object.keys(CART).forEach(k => {
+      const q = CART[k];
+      if (!q) return;
+      const it = ITEMS[k];
+      out.push({ name: it.name, qty: q, price: it.price, line: q * it.price });
+      count += q; total += q * it.price;
+    });
+    return { out, total, count };
+  }
 
   function render() {
-    catalog.innerHTML = ITEMS.map((it, i) => {
+    const qStr = (searchBox.value || '').trim().toLowerCase();
+    const visible = ITEMS.map((it, i) => ({ it, i })).filter(({ it }) => !qStr || it.name.toLowerCase().includes(qStr) || (it.meta || '').toLowerCase().includes(qStr));
+    itemCount.textContent = visible.length + ' available';
+    emptyBox.style.display = visible.length ? 'none' : 'block';
+    catalog.innerHTML = visible.map(({ it, i }) => {
       const q = CART[i] || 0;
       const action = IS_SERVICE
         ? '<button class="btn ' + (q ? '' : 'btn-soft') + '" onclick="toggle(' + i + ')">' + (q ? 'Selected ✓' : 'Book') + '</button>'
@@ -222,37 +362,80 @@
             ? '<div class="qty-box"><button onclick="chg(' + i + ',-1)">−</button><span>' + q + '</span><button onclick="chg(' + i + ',1)">+</button></div>'
             : '<button class="btn btn-soft" onclick="chg(' + i + ',1)">+ Add</button>');
       return '<div class="card">' +
-        '<div class="card-top"><div class="ico">' + it.icon + '</div><div><div class="name">' + it.name.replace(/</g,'&lt;') + '</div>' + (it.meta ? '<div class="item-meta">' + it.meta.replace(/</g,'&lt;') + '</div>' : '') + '</div></div>' +
+        '<div class="card-top"><div class="ico">' + it.icon + '</div><div><div class="name">' + esc(it.name) + '</div>' + (it.meta ? '<div class="item-meta">' + esc(it.meta) + '</div>' : '') + '</div></div>' +
         '<div class="card-foot"><div class="price">' + fmt(it.price) + '</div>' + action + '</div>' +
       '</div>';
     }).join('');
-    let count = 0, total = 0;
-    Object.keys(CART).forEach(k => { const q = CART[k]; if (q > 0) { count += q; total += q * ITEMS[k].price; } });
-    barSummary.innerHTML = count
-      ? '<div style="font-size:12px;color:#64748b">' + count + (IS_SERVICE ? ' service(s)' : ' item(s)') + '</div><b>' + fmt(total) + '</b>'
-      : '<span style="font-size:13px;color:#64748b">' + (IS_SERVICE ? 'Select services to book' : 'Add items to order') + '</span>';
+    const sel = getSelected();
+    barSummary.innerHTML = sel.count
+      ? '<div style="font-size:12px;color:var(--muted)">' + sel.count + (IS_SERVICE ? ' service(s)' : ' item(s)') + '</div><b>' + fmt(sel.total) + '</b>'
+      : '<span style="font-size:13px;color:var(--muted)">' + (IS_SERVICE ? 'Select services to book' : 'Add items to order') + '</span>';
   }
-  window.chg = function (i, d) { CART[i] = Math.max(0, (CART[i] || 0) + d); render(); };
-  window.toggle = function (i) { CART[i] = CART[i] ? 0 : 1; render(); };
-  waBtn.addEventListener('click', function () {
-    const lines = [];
-    let total = 0;
-    Object.keys(CART).forEach(k => {
-      const q = CART[k];
-      if (!q) return;
-      const it = ITEMS[k];
-      total += q * it.price;
-      lines.push('• ' + it.name + (IS_SERVICE ? '' : ' × ' + q) + ' = ' + fmt(q * it.price));
-    });
-    const head = IS_SERVICE
-      ? 'Namaste ' + SHOP_NAME + ', I would like to book:'
-      : 'Namaste ' + SHOP_NAME + ', I would like to order:';
-    const msg = lines.length
-      ? head + '\\n' + lines.join('\\n') + '\\nTotal: ' + fmt(total)
-      : 'Namaste ' + SHOP_NAME + ', I visited your app and want to know more.';
-    const url = 'https://wa.me/' + WA_PHONE + '?text=' + encodeURIComponent(msg);
-    window.open(url, '_blank', 'noopener');
+  window.chg = (i, d) => { CART[i] = Math.max(0, (CART[i] || 0) + d); render(); };
+  window.toggle = i => { CART[i] = CART[i] ? 0 : 1; render(); };
+  searchBox.addEventListener('input', render);
+
+  // Share button
+  document.getElementById('shareBtn').addEventListener('click', async () => {
+    const shareData = { title: SHOP_NAME, text: 'Check out ' + SHOP_NAME, url: location.href };
+    try {
+      if (navigator.share) await navigator.share(shareData);
+      else if (navigator.clipboard) { await navigator.clipboard.writeText(location.href); showToast('Link copied!'); }
+      else showToast('Share from your browser menu');
+    } catch (e) {}
   });
+
+  // Checkout modal
+  const checkoutModal = document.getElementById('checkoutModal');
+  const custName = document.getElementById('custName');
+  const custPhone = document.getElementById('custPhone');
+  const custNote = document.getElementById('custNote');
+  const savedCust = loadJson(STORE_KEY + ':cust', {});
+  custName.value = savedCust.name || ''; custPhone.value = savedCust.phone || ''; custNote.value = savedCust.note || '';
+
+  document.getElementById('openCheckout').addEventListener('click', () => {
+    const sel = getSelected();
+    if (!sel.count) return showToast(IS_SERVICE ? 'Select at least 1 service' : 'Add at least 1 item');
+    document.getElementById('orderLines').innerHTML =
+      sel.out.map(x => '<div class="order-line"><span>' + esc(x.name) + (IS_SERVICE ? '' : ' × ' + x.qty) + '</span><b>' + fmt(x.line) + '</b></div>').join('') +
+      '<div class="order-total"><span>Total</span><span>' + fmt(sel.total) + '</span></div>';
+    const upiBtn = document.getElementById('upiPayBtn');
+    if (upiBtn && UPI_ID) {
+      upiBtn.href = 'upi://pay?pa=' + encodeURIComponent(UPI_ID) + '&pn=' + encodeURIComponent(SHOP_NAME) + '&am=' + encodeURIComponent(String(sel.total)) + '&cu=INR&tn=' + encodeURIComponent(SHOP_NAME + (IS_SERVICE ? ' Booking' : ' Order'));
+    }
+    checkoutModal.classList.add('open');
+  });
+  const closeCheckout = () => checkoutModal.classList.remove('open');
+  document.getElementById('closeCheckout').addEventListener('click', closeCheckout);
+  document.getElementById('cancelCheckout').addEventListener('click', closeCheckout);
+
+  document.getElementById('sendWaBtn').addEventListener('click', () => {
+    const sel = getSelected();
+    const cust = { name: custName.value.trim(), phone: custPhone.value.trim(), note: custNote.value.trim() };
+    saveJson(STORE_KEY + ':cust', cust);
+    const hist = loadJson(STORE_KEY + ':hist', []);
+    hist.unshift({ date: new Date().toLocaleString(), total: sel.total, items: sel.out });
+    saveJson(STORE_KEY + ':hist', hist.slice(0, 20));
+    const lines = sel.out.map(x => '• ' + x.name + (IS_SERVICE ? '' : ' × ' + x.qty) + ' = ' + fmt(x.line));
+    const parts = [IS_SERVICE ? 'Namaste ' + SHOP_NAME + ', I would like to book:' : 'Namaste ' + SHOP_NAME + ', I would like to order:', ...lines, 'Total: ' + fmt(sel.total)];
+    if (cust.name) parts.push('Name: ' + cust.name);
+    if (cust.phone) parts.push('Phone: ' + cust.phone);
+    if (cust.note) parts.push((IS_SERVICE ? 'Time: ' : 'Address: ') + cust.note);
+    window.open('https://wa.me/' + WA_PHONE + '?text=' + encodeURIComponent(parts.join('\\n')), '_blank', 'noopener');
+    closeCheckout();
+    showToast(IS_SERVICE ? 'Booking opened in WhatsApp!' : 'Order opened in WhatsApp!');
+  });
+
+  // Order / Booking history modal
+  const histModal = document.getElementById('histModal');
+  document.getElementById('histBtn').addEventListener('click', () => {
+    const hist = loadJson(STORE_KEY + ':hist', []);
+    document.getElementById('histList').innerHTML = hist.length
+      ? hist.map(h => '<div class="hist-item"><div style="display:flex;justify-content:space-between"><b>' + fmt(h.total) + '</b><span style="color:var(--muted);font-size:12px">' + esc(h.date) + '</span></div><div style="color:var(--muted);margin-top:4px">' + h.items.map(x => esc(x.name) + (IS_SERVICE ? '' : ' ×' + x.qty)).join(', ') + '</div></div>').join('')
+      : '<div class="empty">No ' + (IS_SERVICE ? 'bookings' : 'orders') + ' yet.</div>';
+    histModal.classList.add('open');
+  });
+  document.getElementById('closeHist').addEventListener('click', () => histModal.classList.remove('open'));
   render();
 </script>
 </body>
