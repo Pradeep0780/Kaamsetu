@@ -684,8 +684,16 @@ tbody tr:last-child td{border-bottom:none}
 .sidebar .sidebar-logout{color:#f8fafc;border-color:rgba(255,255,255,.28);background:rgba(255,255,255,.04)}
 .sidebar .sidebar-logout:hover{background:#fff;color:#0f172a;border-color:#fff}
 .avatar{background:var(--saffron-2);color:#fff;border-radius:10px}
-.topbar{padding-bottom:16px;border-bottom:1px solid var(--line)}
-.page-title{font-size:34px;letter-spacing:-.035em;color:var(--ink)}
+.topbar{padding-bottom:20px;margin-bottom:28px;border-bottom:1px solid var(--line)}
+.page-title{font-size:38px;font-weight:800;letter-spacing:-.035em;color:var(--ink);line-height:1.08}
+.page-head{margin-top:4px;margin-bottom:22px;align-items:center}
+.page-head h2{font-family:var(--font-ui);font-size:20px;font-weight:700;letter-spacing:-.015em;color:var(--ink-2);line-height:1.25}
+.page-head p{font-size:13.5px;margin-top:4px}
+@media (max-width:860px){
+  .topbar{padding-bottom:16px;margin-bottom:22px}
+  .page-title{font-size:32px}
+  .page-head h2{font-size:18px}
+}
 .sync-pill{border-radius:8px;box-shadow:none;background:#fff;border-color:var(--line)}
 
 /* Vibrant quick action pills */
