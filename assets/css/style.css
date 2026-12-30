@@ -636,24 +636,27 @@ input:focus,select:focus,textarea:focus{border-color:var(--saffron-2);box-shadow
 .kpis .kpi:nth-child(3),.metrics .metric:nth-child(3){animation-delay:90ms}
 .kpis .kpi:nth-child(4),.metrics .metric:nth-child(4){animation-delay:135ms}
 /* Soft ambient tint wash that glides in on hover (no colored borders) */
-.metric::before,.kpi::before{content:"";position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .32s var(--ease);background:radial-gradient(280px circle at 100% 0%, var(--c, var(--tint-line, #059669)), transparent 72%)}
-.metric::after,.kpi::after{content:"";position:absolute;inset:0;pointer-events:none;opacity:0;transform:translateX(-110%) skewX(-18deg);background:linear-gradient(90deg,transparent,rgba(255,255,255,.55),transparent);transition:transform .65s var(--ease),opacity .35s var(--ease)}
+.metric{background:linear-gradient(160deg, color-mix(in srgb, var(--c) 11%, #ffffff) 0%, #ffffff 68%)}
+.kpi{background:linear-gradient(160deg, color-mix(in srgb, var(--tint-line, #059669) 9%, #ffffff) 0%, #ffffff 68%)}
+.metric::before,.kpi::before{content:"";position:absolute;inset:0;pointer-events:none;opacity:.05;transition:opacity .32s var(--ease);background:radial-gradient(280px circle at 100% 0%, var(--c, var(--tint-line, #059669)), transparent 72%)}
+.metric::after,.kpi::after{content:"";position:absolute;inset:0;pointer-events:none;opacity:0;transform:translateX(-110%) skewX(-18deg);background:linear-gradient(90deg,transparent,rgba(255,255,255,.65),transparent);transition:transform .65s var(--ease),opacity .35s var(--ease)}
 .metric:hover,.kpi:hover{transform:translateY(-4px);border-color:#cbd5e1;box-shadow:0 12px 28px -12px rgba(15,23,42,.18),0 2px 6px rgba(15,23,42,.05)}
-.metric:hover::before,.kpi:hover::before{opacity:.07}
+.metric:hover::before,.kpi:hover::before{opacity:.14}
 .metric:hover::after,.kpi:hover::after{opacity:1;transform:translateX(115%) skewX(-18deg)}
 .metric:active,.kpi:active{transform:translateY(-1px) scale(.992);transition-duration:.1s}
+.metric .m-val{color:color-mix(in srgb, var(--c) 72%, #0f172a)}
 .metric .spark rect{transition:opacity .25s var(--ease),transform .25s var(--ease);transform-origin:bottom center}
-.metric:hover .spark rect{opacity:.5}
+.metric:hover .spark rect{opacity:.55}
 .metric:hover .spark rect:last-of-type{opacity:1}
 .metric .m-val,.kpi .kpi-val{transition:transform .25s var(--ease)}
 .metric:hover .m-val,.kpi:hover .kpi-val{transform:translateX(2px)}
 .kpi .kpi-val{font-family:var(--font-display);font-size:30px;letter-spacing:-.03em;color:var(--ink)}
-.m-val{font-family:var(--font-display);font-size:29px;letter-spacing:-.03em;color:var(--ink)}
+.m-val{font-family:var(--font-display);font-size:29px;letter-spacing:-.03em}
 .badge{border-radius:6px;font-weight:600;padding:3px 9px;font-size:11.5px}
-.b-good{background:#ecfdf5;color:#047857}
-.b-bad{background:#fef2f2;color:#b91c1c}
-.b-warn{background:#fffbeb;color:#b45309}
-.b-info{background:#eff6ff;color:#1d4ed8}
+.b-good{background:#dcfce7;color:#047857}
+.b-bad{background:#fee2e2;color:#b91c1c}
+.b-warn{background:#fef3c7;color:#b45309}
+.b-info{background:#dbeafe;color:#1d4ed8}
 .b-gray{background:#f1f5f9;color:#475569}
 
 /* Crisp fintech tables */
@@ -685,15 +688,18 @@ tbody tr:last-child td{border-bottom:none}
 .page-title{font-size:34px;letter-spacing:-.035em;color:var(--ink)}
 .sync-pill{border-radius:8px;box-shadow:none;background:#fff;border-color:var(--line)}
 
-/* Quick action pills */
+/* Vibrant quick action pills */
 .quick-pill{border-radius:10px;gap:8px;padding:9px 15px;font-size:13.5px;font-weight:600;border:1px solid var(--line);box-shadow:var(--shadow-sm)}
-.quick-pill svg{flex:none;opacity:.85;transition:transform .16s var(--ease)}
-.quick-pill:hover svg{transform:scale(1.1)}
-.qp-green:hover{border-color:#059669;background:#ecfdf5;color:#047857}
-.qp-red:hover{border-color:#dc2626;background:#fef2f2;color:#b91c1c}
-.qp-amber:hover{border-color:#d97706;background:#fffbeb;color:#b45309}
-.qp-saffron{background:var(--saffron-2);border-color:var(--saffron-2);color:#fff;box-shadow:0 2px 8px rgba(5,150,105,.25)}
-.qp-saffron:hover{background:#047857;border-color:#047857;color:#fff}
+.quick-pill svg{flex:none;opacity:.9;transition:transform .16s var(--ease)}
+.quick-pill:hover svg{transform:scale(1.12)}
+.qp-green{background:#ecfdf5;border-color:#a7f3d0;color:#047857}
+.qp-green:hover{background:#059669;border-color:#059669;color:#fff}
+.qp-red{background:#fef2f2;border-color:#fecaca;color:#b91c1c}
+.qp-red:hover{background:#dc2626;border-color:#dc2626;color:#fff}
+.qp-amber{background:#fffbeb;border-color:#fde68a;color:#b45309}
+.qp-amber:hover{background:#d97706;border-color:#d97706;color:#fff}
+.qp-saffron{background:linear-gradient(135deg,#059669 0%,#047857 100%);border-color:#047857;color:#fff;box-shadow:0 4px 12px -4px rgba(5,150,105,.45)}
+.qp-saffron:hover{background:linear-gradient(135deg,#047857 0%,#065f46 100%);border-color:#065f46;color:#fff}
 
 /* Landing page: crisp white + deep slate + emerald */
 .topbar-land{background:rgba(255,255,255,.88);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
