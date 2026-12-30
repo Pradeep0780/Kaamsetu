@@ -33,12 +33,25 @@
   }
 
   // If already signed in, the nav button goes straight to the dashboard
-  const existing = await Auth.current();
-  if (existing) {
+  async function syncNavAuth() {
+    const existing = await Auth.current();
     const nl = $('#navLogin');
-    nl.textContent = 'Go to dashboard';
-    nl.onclick = () => (location.href = 'dashboard.html');
+    if (!nl) return;
+    if (existing) {
+      nl.textContent = 'Go to dashboard';
+      nl.onclick = () => (location.href = 'dashboard.html');
+    } else {
+      nl.textContent = 'Log in';
+      nl.onclick = () => openModal('login');
+    }
   }
+  await syncNavAuth();
+  window.addEventListener('pageshow', e => {
+    if (e.persisted) location.reload();
+  });
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') syncNavAuth();
+  });
 
   async function run(btn, fn) {
     const label = btn.textContent;

@@ -3107,6 +3107,51 @@
     }
   });
 
+  let lastReloadAt = Date.now();
+  let reloadingAll = false;
+  async function reloadAllData() {
+    if (reloadingAll) return;
+    if (Date.now() - lastReloadAt < 5000) return;
+    reloadingAll = true;
+    try {
+      const freshUser = await Auth.current();
+      if (!freshUser) { location.replace('index.html'); return; }
+      if (freshUser.id !== user.id) { location.reload(); return; }
+      Object.assign(user, freshUser);
+      if (cloud) {
+        const tasks = [
+          Remote.load().then(data => {
+            D = data;
+            snapshot = clone(D);
+            Store.save(user.id, D);
+          }).catch(() => {}),
+          refreshCustomRequests(),
+          refreshNotifications()
+        ];
+        if (billsCloud) {
+          tasks.push(Remote.loadBills().then(rows => {
+            BILLS = rows;
+            billsSnapshot = clone(BILLS);
+            try { localStorage.setItem(billsKey(), JSON.stringify(BILLS)); } catch (e) {}
+          }).catch(() => {}));
+        }
+        if (isAdmin) tasks.push(refreshAdminShops());
+        await Promise.all(tasks);
+      } else {
+        D = Store.load(user.id);
+        BILLS = loadBillsLocal();
+        MY_REQUESTS = loadMyRequestsLocal();
+      }
+      lastReloadAt = Date.now();
+      paintShell();
+      const active = document.activeElement;
+      const typing = active && /INPUT|TEXTAREA|SELECT/.test(active.tagName || '');
+      if (!typing) route({ keepScroll: true });
+    } finally {
+      reloadingAll = false;
+    }
+  }
+
   paintShell();
   document.addEventListener('keydown', e => {
     if (e.key === 'Escape') { setDrawer(false); closeEditModal(); }
@@ -3114,6 +3159,12 @@
       const s = $('.search-input');
       if (s) { e.preventDefault(); s.focus(); }
     }
+  });
+  window.addEventListener('pageshow', e => {
+    if (e.persisted) location.reload();
+  });
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') reloadAllData();
   });
   window.addEventListener('hashchange', () => route());
   route();
