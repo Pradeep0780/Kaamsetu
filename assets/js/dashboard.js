@@ -1234,8 +1234,12 @@
                 <h3>Make your shop’s poster</h3>
               </div>
               <div class="bld-poster-opts">
-                <div class="bld-vp-toggle">
-                  ${(KSB.POSTER_FORMATS || []).map(f => `<button class="btn sm ${builderPosterFormat === f.key ? '' : 'ghost'}" data-act="bld-poster-fmt" data-val="${f.key}" type="button">${f.name}</button>`).join('')}
+                <label class="small muted" style="font-weight:700">Choose site / format</label>
+                <div class="bld-fmt-grid" role="group" aria-label="Choose poster platform and size">
+                  ${(KSB.POSTER_FORMATS || []).map(f => `<button class="bld-fmt-card ${builderPosterFormat === f.key ? 'active' : ''}" data-act="bld-poster-fmt" data-val="${f.key}" type="button">
+                    <span class="bld-fmt-ico" aria-hidden="true">${f.icon || '🖼️'}</span>
+                    <span class="bld-fmt-text"><b>${f.name}</b><small>${f.dim || `${f.w}×${f.h}`}</small></span>
+                  </button>`).join('')}
                 </div>
                 <div class="bld-vp-toggle">
                   ${(KSB.POSTER_STYLES || []).map(s => `<button class="btn sm ${builderPosterStyle === s.key ? '' : 'ghost'}" data-act="bld-poster-style" data-val="${s.key}" type="button">${s.name}</button>`).join('')}

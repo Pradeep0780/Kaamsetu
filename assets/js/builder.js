@@ -443,9 +443,14 @@
   }
 
   const POSTER_FORMATS = [
-    { key: 'square', name: 'Square Post', w: 1080, h: 1080 },
-    { key: 'story',  name: 'WhatsApp Status', w: 1080, h: 1920 },
-    { key: 'banner', name: 'Banner', w: 1200, h: 675 }
+    { key: 'square',     name: 'Instagram Post',    dim: '1080×1080', icon: '📸', w: 1080, h: 1080, layout: 'square' },
+    { key: 'reel',       name: 'Instagram Reel',    dim: '1080×1920', icon: '🎬', w: 1080, h: 1920, layout: 'story' },
+    { key: 'story',      name: 'WhatsApp Status',   dim: '1080×1920', icon: '💬', w: 1080, h: 1920, layout: 'story' },
+    { key: 'yt_thumb',   name: 'YouTube Thumbnail', dim: '1280×720',  icon: '▶️', w: 1280, h: 720,  layout: 'banner' },
+    { key: 'yt_banner',  name: 'YouTube Banner',    dim: '2560×1440', icon: '📺', w: 2560, h: 1440, layout: 'banner' },
+    { key: 'fb_post',    name: 'Facebook Post',     dim: '1200×630',  icon: '📘', w: 1200, h: 630,  layout: 'banner' },
+    { key: 'banner',     name: 'Web Banner',        dim: '1200×675',  icon: '🌐', w: 1200, h: 675,  layout: 'banner' },
+    { key: 'a4_flyer',   name: 'A4 Flyer (Print)',  dim: '1240×1754', icon: '🖨️', w: 1240, h: 1754, layout: 'story' }
   ];
 
   const POSTER_STYLES = [
@@ -497,13 +502,18 @@
     const c = Object.assign(defaultConfig(), cfg || {});
     const o = Object.assign({ format: 'square', style: 'bold' }, opts || {});
     const fmt = POSTER_FORMATS.find(f => f.key === o.format) || POSTER_FORMATS[0];
+    const layout = fmt.layout || (fmt.h > fmt.w * 1.2 ? 'story' : (fmt.w > fmt.h * 1.3 ? 'banner' : 'square'));
     const theme = THEMES.find(t => t.key === c.theme) || THEMES[0];
     const isBold = o.style !== 'clean';
     const isService = c.mode === 'service';
-    const W = fmt.w, H = fmt.h;
-    canvas.width = W;
-    canvas.height = H;
+    canvas.width = fmt.w;
+    canvas.height = fmt.h;
     const ctx = canvas.getContext('2d');
+    // Scale logical canvas so high-res presets (e.g. 2560x1440 YouTube Banner) render razor-sharp
+    const scaleFactor = fmt.w > 1600 ? fmt.w / 1280 : 1;
+    const W = fmt.w / scaleFactor;
+    const H = fmt.h / scaleFactor;
+    if (scaleFactor !== 1) ctx.scale(scaleFactor, scaleFactor);
     const pad = Math.round(Math.min(W, H) * 0.065);
     const font = '"Plus Jakarta Sans","Inter",system-ui,-apple-system,"Noto Sans Devanagari",sans-serif';
 
@@ -538,7 +548,7 @@
 
     // Top badge
     const badgeText = isService ? '✨ SERVICES & BOOKING' : '🛍️ SPECIAL STORE OFFER';
-    ctx.font = `700 ${fmt.key === 'banner' ? 20 : 24}px ${font}`;
+    ctx.font = `700 ${layout === 'banner' ? 20 : 24}px ${font}`;
     const bw = ctx.measureText(badgeText).width + 44;
     ctx.fillStyle = isBold ? 'rgba(255,255,255,0.2)' : theme.soft;
     roundRectPath(ctx, pad, y, bw, 46, 999);
@@ -550,7 +560,7 @@
 
     // Shop Name
     const shopName = String(c.shopName || (isService ? 'My Service Shop' : 'My Online Shop')).trim();
-    const titleSize = fmt.key === 'banner' ? 54 : fmt.key === 'story' ? 76 : 66;
+    const titleSize = layout === 'banner' ? 54 : layout === 'story' ? 76 : 66;
     ctx.font = `800 ${titleSize}px ${font}`;
     ctx.fillStyle = ink;
     ctx.textBaseline = 'top';
@@ -559,7 +569,7 @@
 
     // Tagline
     const tagline = String(c.tagline || (isService ? 'Book your appointment directly on WhatsApp' : 'Fresh stock & best prices every day')).trim();
-    const tagSize = fmt.key === 'banner' ? 26 : 31;
+    const tagSize = layout === 'banner' ? 26 : 31;
     ctx.font = `500 ${tagSize}px ${font}`;
     ctx.fillStyle = muted;
     wrapLines(ctx, tagline, W - pad * 2, 2).forEach(line => { ctx.fillText(line, pad, y + 4); y += tagSize * 1.3; });
@@ -568,7 +578,7 @@
     // Offer banner pill
     if (c.offer && String(c.offer).trim()) {
       const offerText = '🎉 ' + String(c.offer).trim();
-      const offerSize = fmt.key === 'banner' ? 24 : 28;
+      const offerSize = layout === 'banner' ? 24 : 28;
       ctx.font = `700 ${offerSize}px ${font}`;
       const oLines = wrapLines(ctx, offerText, W - pad * 2 - 48, 2);
       const oh = Math.max(58, oLines.length * (offerSize * 1.35) + 26);
@@ -585,14 +595,14 @@
     }
 
     // Reserve footer height
-    const footerH = fmt.key === 'banner' ? 112 : 168;
+    const footerH = layout === 'banner' ? 112 : 168;
     const availH = H - pad - footerH - y;
     const photoSrc = Array.isArray(c.photos) && c.photos[0] ? c.photos[0] : '';
     const photoImg = await loadImageSafe(photoSrc);
-    const items = (Array.isArray(c.items) ? c.items : []).filter(it => it && String(it.name || '').trim()).slice(0, fmt.key === 'banner' ? 4 : fmt.key === 'story' ? 6 : 4);
+    const items = (Array.isArray(c.items) ? c.items : []).filter(it => it && String(it.name || '').trim()).slice(0, layout === 'banner' ? 4 : layout === 'story' ? 6 : 4);
 
     // Optional photo + items layout
-    const isBanner = fmt.key === 'banner';
+    const isBanner = layout === 'banner';
     const contentW = W - pad * 2;
     let itemsX = pad, itemsW = contentW, itemsY = y;
 
@@ -608,7 +618,7 @@
         itemsX = pad + pw + 24;
         itemsW = contentW - pw - 24;
       } else {
-        const ph = Math.min(fmt.key === 'story' ? 420 : 250, Math.round(availH * 0.44));
+        const ph = Math.min(layout === 'story' ? 420 : 250, Math.round(availH * 0.44));
         ctx.save();
         roundRectPath(ctx, pad, y, contentW, ph, 24);
         ctx.clip();
