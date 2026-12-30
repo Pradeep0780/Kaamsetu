@@ -767,7 +767,7 @@ footer{background:#fff}
   /* Allow the full slide-in drawer to open on phones when tapping 'More' */
   .sidebar{display:flex!important}
   .scrim.show{display:block!important}
-  .bottomnav{grid-template-columns:repeat(6,1fr)!important}
+  .bottomnav{grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);grid-template-columns:none!important}
 }
 
 @media print{
