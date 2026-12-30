@@ -682,11 +682,22 @@
     "Request updated ✓": "अनुरोध अपडेट हो गया ✓",
     "Request deleted": "अनुरोध हटाया गया",
     "Open Delivered Link": "तैयार लिंक खोलें",
-    "Fill how you want your website & poster — submit and our team will build it for you": "बताएँ आपको कैसी वेबसाइट और पोस्टर चाहिए — सबमिट करें और हमारी टीम उसे तैयार करेगी"
+    "Fill how you want your website & poster — submit and our team will build it for you": "बताएँ आपको कैसी वेबसाइट और पोस्टर चाहिए — सबमिट करें और हमारी टीम उसे तैयार करेगी",
+    "All Requests": "सभी अनुरोध",
+    "Pending Orders": "पेंडिंग ऑर्डर",
+    "Completed Orders": "पूरे हुए ऑर्डर",
+    "Shopkeepers": "दुकानदार",
+    "Shopkeeper Directory": "दुकानदार सूची",
+    "Active Queue": "चालू कतार",
+    "Completed Archive": "पूरे हुए रिकॉर्ड",
+    "Administrator": "एडमिनिस्ट्रेटर",
+    "Requests": "अनुरोध",
+    "Done": "पूरा",
+    "Shops": "दुकानें"
   };
 
   /* ---------- regex rules for interpolated strings ---------- */
-  const PFX = { Profit: "मुनाफ़ा", Loss: "नुकसान", Investment: "निवेश", Lend: "उधार", Overview: "सारांश", Settings: "सेटिंग्स", Bill: "बिल", Stock: "स्टॉक", "Scan Bill": "बिल स्कैन करें", "Shop Builder": "शॉप बिल्डर", "Website & Poster": "वेबसाइट और पोस्टर", "Admin Panel": "एडमिन पैनल", Parties: "पार्टी", Reports: "रिपोर्ट" };
+  const PFX = { Profit: "मुनाफ़ा", Loss: "नुकसान", Investment: "निवेश", Lend: "उधार", Overview: "सारांश", Settings: "सेटिंग्स", Bill: "बिल", Stock: "स्टॉक", "Scan Bill": "बिल स्कैन करें", "Shop Builder": "शॉप बिल्डर", "Website & Poster": "वेबसाइट और पोस्टर", "Admin Panel": "एडमिन पैनल", "Pending Orders": "पेंडिंग ऑर्डर", "Completed Orders": "पूरे हुए ऑर्डर", Shopkeepers: "दुकानदार", Parties: "पार्टी", Reports: "रिपोर्ट" };
   const RULES = [
     [/^([▲▼] \d+%) vs (.+)$/, "$1 बनाम $2"],
     [/^Same as (.+)$/, "$1 जैसा ही"],

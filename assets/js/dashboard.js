@@ -1263,16 +1263,62 @@
   }
 
   /* ---------- ADMIN PANEL (Visible & accessible ONLY to pradeepkumarkumar0780@gmail.com) ---------- */
-  function renderAdmin() {
-    if (!isAdmin) return renderOverview();
-    const list = adminFilter === 'all' ? MY_REQUESTS : MY_REQUESTS.filter(r => r.status === adminFilter);
-    const countOf = s => MY_REQUESTS.filter(r => r.status === s).length;
+  function renderAdminCards(list, emptyMsg) {
     const themeName = k => ((KSB && KSB.THEMES.find(t => t.key === k)) || { name: k }).name;
     const styleName = k => ((KSB && KSB.UI_STYLES.find(s => s.key === k)) || { name: k }).name;
     const fmtName = k => {
       const f = KSB && KSB.POSTER_FORMATS.find(x => x.key === k);
       return f ? `${f.name} (${f.dim})` : k;
     };
+    if (!list.length) return `<div class="empty">${emptyMsg}</div>`;
+    return `<div class="adm-list">
+      ${list.map(r => {
+        const st = KSB.statusMeta(r.status);
+        return `<article class="adm-card">
+          <div class="adm-head">
+            <div>
+              <h4>${esc(r.shopName)} <span class="badge ${st.cls}">${esc(st.label)}</span></h4>
+              <div class="small muted">${esc(KSB.needLabel(r.need))} · ${esc(r.ownerName || 'Owner')} · ${esc(r.phone || 'No phone')} · ${esc(r.userEmail || '—')}</div>
+              <div class="small muted">${r.createdAt ? new Date(r.createdAt).toLocaleString(KS.lib.locale()) : ''}</div>
+            </div>
+            <button class="btn ghost sm" data-act="admin-del-req" data-id="${esc(r.id)}" type="button">Delete</button>
+          </div>
+          <div class="adm-meta-grid">
+            <div><b>Business:</b> ${r.mode === 'service' ? 'Service Shop' : 'Selling Store'}</div>
+            <div><b>Theme:</b> ${esc(themeName(r.theme))}</div>
+            <div><b>UI Style:</b> ${esc(styleName(r.uiStyle))}</div>
+            ${r.need !== 'website' ? `<div><b>Poster Size:</b> ${esc(fmtName(r.posterFormat))}</div>` : ''}
+            ${r.address ? `<div><b>Address:</b> ${esc(r.address)}</div>` : ''}
+            ${r.hours ? `<div><b>Hours:</b> ${esc(r.hours)}</div>` : ''}
+            ${r.upiId ? `<div><b>UPI ID:</b> ${esc(r.upiId)}</div>` : ''}
+            ${r.offer ? `<div><b>Offer:</b> ${esc(r.offer)}</div>` : ''}
+            ${r.tagline ? `<div><b>Tagline:</b> ${esc(r.tagline)}</div>` : ''}
+          </div>
+          ${r.itemsText ? `<div class="adm-block"><b>${r.mode === 'service' ? 'Services / Features:' : 'Products / Items:'}</b><pre>${esc(r.itemsText)}</pre></div>` : ''}
+          ${r.notes ? `<div class="adm-block"><b>Custom Instructions:</b><pre>${esc(r.notes)}</pre></div>` : ''}
+          <form class="adm-update-form" data-form="admin-save-req" data-id="${esc(r.id)}">
+            <div class="grid3">
+              <div class="field" style="margin:0"><label>Status</label>
+                <select name="status">
+                  ${KSB.STATUS_LIST.map(s => `<option value="${s.key}"${r.status === s.key ? ' selected' : ''}>${s.label}</option>`).join('')}
+                </select>
+              </div>
+              <div class="field" style="margin:0"><label>Delivery link (Website / Poster URL)</label><input name="deliveryUrl" value="${esc(r.deliveryUrl || '')}" placeholder="https://..."></div>
+              <div class="field" style="margin:0"><label>Note to shopkeeper</label><input name="adminNote" value="${esc(r.adminNote || '')}" placeholder="Ready! Check the link above."></div>
+            </div>
+            <div style="margin-top:10px;display:flex;justify-content:flex-end">
+              <button class="btn sm" type="submit">Save update</button>
+            </div>
+          </form>
+        </article>`;
+      }).join('')}
+    </div>`;
+  }
+
+  function renderAdmin() {
+    if (!isAdmin) return renderOverview();
+    const list = adminFilter === 'all' ? MY_REQUESTS : MY_REQUESTS.filter(r => r.status === adminFilter);
+    const countOf = s => MY_REQUESTS.filter(r => r.status === s).length;
     return `
       ${pageHead('Admin Panel', 'All shopkeeper requests for custom websites & posters', `
         <div class="head-actions">
@@ -1295,48 +1341,82 @@
             <button class="btn sm ${adminFilter === 'delivered' ? 'saffron' : 'ghost'}" data-act="admin-filter" data-val="delivered" type="button">Delivered</button>
           </div>
         </div>
-        ${list.length ? `<div class="adm-list">
-          ${list.map(r => {
-            const st = KSB.statusMeta(r.status);
-            return `<article class="adm-card">
-              <div class="adm-head">
-                <div>
-                  <h4>${esc(r.shopName)} <span class="badge ${st.cls}">${esc(st.label)}</span></h4>
-                  <div class="small muted">${esc(KSB.needLabel(r.need))} · ${esc(r.ownerName || 'Owner')} · ${esc(r.phone || 'No phone')} · ${esc(r.userEmail || '—')}</div>
-                  <div class="small muted">${r.createdAt ? new Date(r.createdAt).toLocaleString(KS.lib.locale()) : ''}</div>
-                </div>
-                <button class="btn ghost sm" data-act="admin-del-req" data-id="${esc(r.id)}" type="button">Delete</button>
-              </div>
-              <div class="adm-meta-grid">
-                <div><b>Business:</b> ${r.mode === 'service' ? 'Service Shop' : 'Selling Store'}</div>
-                <div><b>Theme:</b> ${esc(themeName(r.theme))}</div>
-                <div><b>UI Style:</b> ${esc(styleName(r.uiStyle))}</div>
-                ${r.need !== 'website' ? `<div><b>Poster Size:</b> ${esc(fmtName(r.posterFormat))}</div>` : ''}
-                ${r.address ? `<div><b>Address:</b> ${esc(r.address)}</div>` : ''}
-                ${r.hours ? `<div><b>Hours:</b> ${esc(r.hours)}</div>` : ''}
-                ${r.upiId ? `<div><b>UPI ID:</b> ${esc(r.upiId)}</div>` : ''}
-                ${r.offer ? `<div><b>Offer:</b> ${esc(r.offer)}</div>` : ''}
-                ${r.tagline ? `<div><b>Tagline:</b> ${esc(r.tagline)}</div>` : ''}
-              </div>
-              ${r.itemsText ? `<div class="adm-block"><b>${r.mode === 'service' ? 'Services / Features:' : 'Products / Items:'}</b><pre>${esc(r.itemsText)}</pre></div>` : ''}
-              ${r.notes ? `<div class="adm-block"><b>Custom Instructions:</b><pre>${esc(r.notes)}</pre></div>` : ''}
-              <form class="adm-update-form" data-form="admin-save-req" data-id="${esc(r.id)}">
-                <div class="grid3">
-                  <div class="field" style="margin:0"><label>Status</label>
-                    <select name="status">
-                      ${KSB.STATUS_LIST.map(s => `<option value="${s.key}"${r.status === s.key ? ' selected' : ''}>${s.label}</option>`).join('')}
-                    </select>
-                  </div>
-                  <div class="field" style="margin:0"><label>Delivery link (Website / Poster URL)</label><input name="deliveryUrl" value="${esc(r.deliveryUrl || '')}" placeholder="https://..."></div>
-                  <div class="field" style="margin:0"><label>Note to shopkeeper</label><input name="adminNote" value="${esc(r.adminNote || '')}" placeholder="Ready! Check the link above."></div>
-                </div>
-                <div style="margin-top:10px;display:flex;justify-content:flex-end">
-                  <button class="btn sm" type="submit">Save update</button>
-                </div>
-              </form>
-            </article>`;
-          }).join('')}
-        </div>` : `<div class="empty">No ${adminFilter === 'all' ? '' : adminFilter.replace('_', ' ') + ' '}requests yet.</div>`}
+        ${renderAdminCards(list, `No ${adminFilter === 'all' ? '' : adminFilter.replace('_', ' ') + ' '}requests yet.`)}
+      </div>`;
+  }
+
+  function renderAdminPending() {
+    if (!isAdmin) return renderOverview();
+    const list = MY_REQUESTS.filter(r => r.status === 'pending' || r.status === 'in_progress');
+    return `
+      ${pageHead('Pending Orders', 'Active queue of requests waiting to be built or in progress', `
+        <div class="head-actions">
+          <button class="btn ghost sm" data-act="admin-refresh" type="button">↻ Refresh</button>
+        </div>`)}
+      <div class="card">
+        <div class="card-head"><h3>Active Queue</h3><span class="badge b-warn">${list.length} active</span></div>
+        ${renderAdminCards(list, 'All caught up! No pending or in-progress orders right now.')}
+      </div>`;
+  }
+
+  function renderAdminCompleted() {
+    if (!isAdmin) return renderOverview();
+    const list = MY_REQUESTS.filter(r => r.status === 'completed' || r.status === 'delivered');
+    return `
+      ${pageHead('Completed Orders', 'Finished and delivered website & poster orders', `
+        <div class="head-actions">
+          <button class="btn ghost sm" data-act="admin-refresh" type="button">↻ Refresh</button>
+        </div>`)}
+      <div class="card">
+        <div class="card-head"><h3>Completed Archive</h3><span class="badge b-good">${list.length} done</span></div>
+        ${renderAdminCards(list, 'No completed or delivered orders yet.')}
+      </div>`;
+  }
+
+  function renderAdminShops() {
+    if (!isAdmin) return renderOverview();
+    const map = new Map();
+    MY_REQUESTS.forEach(r => {
+      const key = (r.userEmail || r.phone || r.shopName || 'unknown').toLowerCase();
+      if (!map.has(key)) {
+        map.set(key, {
+          shopName: r.shopName || '—',
+          ownerName: r.ownerName || '—',
+          phone: r.phone || '—',
+          email: r.userEmail || '—',
+          total: 0,
+          pending: 0,
+          done: 0
+        });
+      }
+      const s = map.get(key);
+      s.total++;
+      if (r.status === 'completed' || r.status === 'delivered') s.done++;
+      else s.pending++;
+    });
+    const shops = Array.from(map.values()).sort((a, b) => b.total - a.total);
+    return `
+      ${pageHead('Shopkeepers', 'Every shopkeeper who has submitted a website or poster request', `
+        <div class="head-actions">
+          <button class="btn ghost sm" data-act="admin-refresh" type="button">↻ Refresh</button>
+        </div>`)}
+      <div class="kpis kpis-3">
+        ${kpi('Total shopkeepers', shops.length, 'Unique shops', '', 'k-blue')}
+        ${kpi('Total orders', MY_REQUESTS.length, 'Across all shops', '', 'k-teal')}
+        ${kpi('Delivered orders', MY_REQUESTS.filter(r => r.status === 'completed' || r.status === 'delivered').length, 'Completed builds', 'good', 'k-green')}
+      </div>
+      <div class="card">
+        <div class="card-head"><h3>Shopkeeper Directory</h3><span class="small muted">${shops.length} total</span></div>
+        ${shops.length ? `<div class="table-wrap"><table>
+          <thead><tr><th>Shop</th><th>Owner</th><th>Contact</th><th class="num">Total Orders</th><th class="num">Pending</th><th class="num">Done</th></tr></thead>
+          <tbody>${shops.map(s => `<tr>
+            <td><b>${esc(s.shopName)}</b></td>
+            <td>${esc(s.ownerName)}</td>
+            <td><div>${esc(s.phone)}</div><div class="small muted">${esc(s.email)}</div></td>
+            <td class="num"><b>${s.total}</b></td>
+            <td class="num ${s.pending ? 'bad' : ''}">${s.pending}</td>
+            <td class="num good">${s.done}</td>
+          </tr>`).join('')}</tbody></table></div>` : '<div class="empty">No shopkeepers yet.</div>'}
       </div>`;
   }
 
@@ -1600,14 +1680,37 @@
       : `Loss on this sale: −${money(Math.abs(profit))} (${pct}% margin)`;
   }
 
-  const PAGES = { overview: renderOverview, profit: renderProfit, loss: renderLoss, investment: renderInvestment, lend: renderLend, bill: renderBillPage, stock: renderStock, scanner: renderScanner, builder: renderBuilder, admin: renderAdmin, parties: renderParties, reports: renderReports, settings: renderSettings };
+  const ADMIN_PAGES = new Set(['admin', 'admin-pending', 'admin-completed', 'admin-shops', 'settings']);
+  const PAGES = {
+    overview: renderOverview, profit: renderProfit, loss: renderLoss, investment: renderInvestment,
+    lend: renderLend, bill: renderBillPage, stock: renderStock, scanner: renderScanner,
+    builder: renderBuilder, admin: renderAdmin, 'admin-pending': renderAdminPending,
+    'admin-completed': renderAdminCompleted, 'admin-shops': renderAdminShops,
+    parties: renderParties, reports: renderReports, settings: renderSettings
+  };
 
   /* ---------- shell ---------- */
   function paintShell() {
-    const adminLink = $('#admin-nav-link');
-    if (adminLink) {
-      adminLink.hidden = !isAdmin;
-      adminLink.style.display = isAdmin ? '' : 'none';
+    if (isAdmin) {
+      const snav = $('.sidebar-nav');
+      if (snav) {
+        snav.innerHTML = `
+          <a class="side-link" data-page="admin" href="#admin"><span class="ico"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg></span>All Requests</a>
+          <a class="side-link" data-page="admin-pending" href="#admin-pending"><span class="ico"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 15"/></svg></span>Pending Orders</a>
+          <a class="side-link" data-page="admin-completed" href="#admin-completed"><span class="ico"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg></span>Completed</a>
+          <a class="side-link" data-page="admin-shops" href="#admin-shops"><span class="ico"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></span>Shopkeepers</a>
+        `;
+      }
+      const bnav = $('.bottomnav');
+      if (bnav) {
+        bnav.innerHTML = `
+          <a class="side-link" data-page="admin" href="#admin"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg><span>Requests</span></a>
+          <a class="side-link" data-page="admin-pending" href="#admin-pending"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 15"/></svg><span>Pending</span></a>
+          <a class="side-link" data-page="admin-completed" href="#admin-completed"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg><span>Done</span></a>
+          <a class="side-link" data-page="admin-shops" href="#admin-shops"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg><span>Shops</span></a>
+          <a class="side-link" data-page="settings" href="#settings"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/></svg><span>Settings</span></a>
+        `;
+      }
     }
     const sync = $('#syncState');
     if (sync) {
@@ -1624,7 +1727,7 @@
       $('.main').insertBefore(b, $('.main').firstChild);
     }
     $('#uname').textContent = user.name;
-    $('#ushop').textContent = user.shop;
+    $('#ushop').textContent = isAdmin ? 'Administrator' : user.shop;
     $('#uavatar').textContent = (user.name || 'S').trim()[0].toUpperCase();
     $('#today-label').textContent = new Date().toLocaleDateString(KS.lib.locale(), { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
   }
@@ -1645,8 +1748,10 @@
 
   function route(opts) {
     const keepScroll = opts && opts.keepScroll;
-    const p = (location.hash || '#overview').slice(1);
-    const page = (PAGES[p] && (p !== 'admin' || isAdmin)) ? p : 'overview';
+    const p = (location.hash || (isAdmin ? '#admin' : '#overview')).slice(1);
+    const page = isAdmin
+      ? (ADMIN_PAGES.has(p) ? p : 'admin')
+      : ((PAGES[p] && !p.startsWith('admin')) ? p : 'overview');
     if (!keepScroll) setDrawer(false);
     $$('.side-link[data-page]').forEach(a => a.classList.toggle('active', a.dataset.page === page));
     $('#page-title').textContent = TITLES[page];
