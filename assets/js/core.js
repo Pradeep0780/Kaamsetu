@@ -313,6 +313,37 @@
       const { error } = await sb().from('custom_requests').delete().eq('id', id);
       if (error) throw error;
     },
+    async loadAdminShops() {
+      const { data, error } = await sb().rpc('admin_get_shops_overview');
+      if (error) throw error;
+      return (data || []).map(r => ({
+        userId: r.user_id || '',
+        email: r.email || '',
+        ownerName: r.owner_name || '',
+        shopName: r.shop_name || 'My Shop',
+        gst: r.gst || '',
+        provider: r.provider || 'email',
+        joinedAt: r.joined_at || '',
+        lastSignInAt: r.last_sign_in_at || '',
+        phone: r.phone || '',
+        address: r.address || '',
+        businessMode: r.business_mode || '',
+        salesCount: num(r.sales_count),
+        salesRevenue: num(r.sales_revenue),
+        salesCost: num(r.sales_cost),
+        expensesCount: num(r.expenses_count),
+        expensesTotal: num(r.expenses_total),
+        investmentsCount: num(r.investments_count),
+        investmentsTotal: num(r.investments_total),
+        loansCount: num(r.loans_count),
+        billsCount: num(r.bills_count),
+        billsTotal: num(r.bills_total),
+        stockCount: num(r.stock_count),
+        requestsTotal: num(r.requests_total),
+        requestsPending: num(r.requests_pending),
+        requestsDone: num(r.requests_done)
+      }));
+    },
     async push(prev, next) {
       const c = sb();
       for (const t of Object.keys(TABLES)) {

@@ -153,7 +153,7 @@
   };
 
   /* ---------- per-page UI state ---------- */
-  const searchQuery = { profit: '', loss: '', investment: '', lend: '', bill: '', stock: '', parties: '' };
+  const searchQuery = { profit: '', loss: '', investment: '', lend: '', bill: '', stock: '', parties: '', admin: '', adminShops: '' };
   const catFilter = { loss: '', investment: '' };
   const expandedLoans = new Set();
   let stockLowOnly = false;
@@ -192,9 +192,11 @@
   const loadMyRequestsLocal = () => { try { return JSON.parse(localStorage.getItem(myReqKey())) || []; } catch (e) { return []; } };
   const persistMyRequests = () => { try { localStorage.setItem(myReqKey(), JSON.stringify(MY_REQUESTS)); } catch (e) {} };
   let MY_REQUESTS = loadMyRequestsLocal();
+  let ADMIN_SHOPS = [];
   let reqSaving = false;
   let reqSubmittedMsg = '';
   let adminFilter = 'all';
+  let adminViewMode = 'table'; // 'table' | 'cards'
   async function refreshCustomRequests() {
     if (!cloud || typeof Remote.loadCustomRequests !== 'function') return;
     try {
@@ -205,7 +207,17 @@
       }
     } catch (err) { /* fall back to local cache */ }
   }
-  if (cloud) await refreshCustomRequests();
+  async function refreshAdminShops() {
+    if (!isAdmin || !cloud || typeof Remote.loadAdminShops !== 'function') return;
+    try {
+      const rows = await Remote.loadAdminShops();
+      if (Array.isArray(rows)) ADMIN_SHOPS = rows;
+    } catch (err) { /* ignore if RPC unavailable */ }
+  }
+  if (cloud) {
+    await refreshCustomRequests();
+    if (isAdmin) await refreshAdminShops();
+  }
 
   const SCAN_TARGETS = [
     { key: 'stock', label: 'Stock', hash: '#stock' },
@@ -1280,13 +1292,99 @@
   }
 
   /* ---------- ADMIN PANEL (Visible & accessible ONLY to pradeepkumarkumar0780@gmail.com) ---------- */
+  const admThemeName = k => ((KSB && KSB.THEMES.find(t => t.key === k)) || { name: k }).name;
+  const admStyleName = k => ((KSB && KSB.UI_STYLES.find(s => s.key === k)) || { name: k }).name;
+  const admFmtName = k => {
+    const f = KSB && KSB.POSTER_FORMATS.find(x => x.key === k);
+    return f ? `${f.name} (${f.dim})` : k;
+  };
+  const admDate = iso => iso ? new Date(iso).toLocaleDateString(KS.lib.locale()) : '—';
+  const admDateTime = iso => iso ? new Date(iso).toLocaleString(KS.lib.locale()) : '—';
+
+  function getMergedAdminShops() {
+    if (ADMIN_SHOPS.length) return ADMIN_SHOPS.slice();
+    const map = new Map();
+    MY_REQUESTS.forEach(r => {
+      const key = (r.userEmail || r.phone || r.shopName || 'unknown').toLowerCase();
+      if (!map.has(key)) {
+        map.set(key, {
+          userId: r.userId || '',
+          email: r.userEmail || '',
+          ownerName: r.ownerName || '',
+          shopName: r.shopName || 'My Shop',
+          gst: '',
+          provider: '',
+          joinedAt: r.createdAt || '',
+          lastSignInAt: '',
+          phone: r.phone || '',
+          address: r.address || '',
+          businessMode: r.mode || '',
+          salesCount: 0, salesRevenue: 0, salesCost: 0,
+          expensesCount: 0, expensesTotal: 0,
+          investmentsCount: 0, investmentsTotal: 0,
+          loansCount: 0, billsCount: 0, billsTotal: 0, stockCount: 0,
+          requestsTotal: 0, requestsPending: 0, requestsDone: 0
+        });
+      }
+      const s = map.get(key);
+      s.requestsTotal++;
+      if (r.status === 'completed' || r.status === 'delivered') s.requestsDone++;
+      else s.requestsPending++;
+    });
+    return Array.from(map.values());
+  }
+
+  function renderAdminRequestsTable(list, emptyMsg) {
+    if (!list.length) return `<div class="empty">${emptyMsg}</div>`;
+    return `<div class="table-wrap"><table>
+      <thead><tr>
+        <th>Shop &amp; Business</th>
+        <th>Owner &amp; Contact</th>
+        <th>Order &amp; Style</th>
+        <th>Details &amp; Instructions</th>
+        <th>Status</th>
+        <th>Submitted</th>
+        <th class="num">Actions</th>
+      </tr></thead>
+      <tbody>${list.map(r => {
+        const st = KSB.statusMeta(r.status);
+        return `<tr>
+          <td>
+            <b>${esc(r.shopName)}</b>
+            <div class="small muted">${r.mode === 'service' ? 'Service Shop' : 'Selling Store'}${r.address ? ' · ' + esc(r.address) : ''}</div>
+            ${r.hours ? `<div class="small muted">Hours: ${esc(r.hours)}</div>` : ''}
+          </td>
+          <td>
+            <div>${esc(r.ownerName || '—')}</div>
+            <div class="small">${esc(r.phone || '—')}</div>
+            <div class="small muted">${esc(r.userEmail || '—')}</div>
+            ${r.upiId ? `<div class="small muted">UPI: ${esc(r.upiId)}</div>` : ''}
+          </td>
+          <td>
+            <div><b>${esc(KSB.needLabel(r.need))}</b></div>
+            <div class="small muted">${esc(admThemeName(r.theme))} · ${esc(admStyleName(r.uiStyle))}</div>
+            ${r.need !== 'website' ? `<div class="small muted">${esc(admFmtName(r.posterFormat))}</div>` : ''}
+          </td>
+          <td style="max-width:260px">
+            ${r.tagline ? `<div class="small"><b>Tagline:</b> ${esc(r.tagline)}</div>` : ''}
+            ${r.offer ? `<div class="small"><b>Offer:</b> ${esc(r.offer)}</div>` : ''}
+            ${r.itemsText ? `<div class="small muted" style="white-space:pre-line">${esc(r.itemsText.slice(0, 120))}${r.itemsText.length > 120 ? '…' : ''}</div>` : ''}
+            ${r.notes ? `<div class="small muted" style="white-space:pre-line"><i>${esc(r.notes.slice(0, 100))}${r.notes.length > 100 ? '…' : ''}</i></div>` : ''}
+            ${r.deliveryUrl ? `<div class="small" style="margin-top:4px"><a href="${esc(r.deliveryUrl)}" target="_blank" rel="noopener">Open Delivery Link</a></div>` : ''}
+            ${r.adminNote ? `<div class="small muted"><b>Note:</b> ${esc(r.adminNote)}</div>` : ''}
+          </td>
+          <td><span class="badge ${st.cls}">${esc(st.label)}</span></td>
+          <td class="small muted">${esc(admDate(r.createdAt))}</td>
+          <td class="num actions-cell">
+            <button class="btn ghost sm" data-act="admin-manage-req" data-id="${esc(r.id)}" type="button">Manage</button>
+            <button class="btn ghost sm" data-act="admin-del-req" data-id="${esc(r.id)}" type="button">Delete</button>
+          </td>
+        </tr>`;
+      }).join('')}</tbody>
+    </table></div>`;
+  }
+
   function renderAdminCards(list, emptyMsg) {
-    const themeName = k => ((KSB && KSB.THEMES.find(t => t.key === k)) || { name: k }).name;
-    const styleName = k => ((KSB && KSB.UI_STYLES.find(s => s.key === k)) || { name: k }).name;
-    const fmtName = k => {
-      const f = KSB && KSB.POSTER_FORMATS.find(x => x.key === k);
-      return f ? `${f.name} (${f.dim})` : k;
-    };
     if (!list.length) return `<div class="empty">${emptyMsg}</div>`;
     return `<div class="adm-list">
       ${list.map(r => {
@@ -1296,15 +1394,15 @@
             <div>
               <h4>${esc(r.shopName)} <span class="badge ${st.cls}">${esc(st.label)}</span></h4>
               <div class="small muted">${esc(KSB.needLabel(r.need))} · ${esc(r.ownerName || 'Owner')} · ${esc(r.phone || 'No phone')} · ${esc(r.userEmail || '—')}</div>
-              <div class="small muted">${r.createdAt ? new Date(r.createdAt).toLocaleString(KS.lib.locale()) : ''}</div>
+              <div class="small muted">${esc(admDateTime(r.createdAt))}</div>
             </div>
             <button class="btn ghost sm" data-act="admin-del-req" data-id="${esc(r.id)}" type="button">Delete</button>
           </div>
           <div class="adm-meta-grid">
             <div><b>Business:</b> ${r.mode === 'service' ? 'Service Shop' : 'Selling Store'}</div>
-            <div><b>Theme:</b> ${esc(themeName(r.theme))}</div>
-            <div><b>UI Style:</b> ${esc(styleName(r.uiStyle))}</div>
-            ${r.need !== 'website' ? `<div><b>Poster Size:</b> ${esc(fmtName(r.posterFormat))}</div>` : ''}
+            <div><b>Theme:</b> ${esc(admThemeName(r.theme))}</div>
+            <div><b>UI Style:</b> ${esc(admStyleName(r.uiStyle))}</div>
+            ${r.need !== 'website' ? `<div><b>Poster Size:</b> ${esc(admFmtName(r.posterFormat))}</div>` : ''}
             ${r.address ? `<div><b>Address:</b> ${esc(r.address)}</div>` : ''}
             ${r.hours ? `<div><b>Hours:</b> ${esc(r.hours)}</div>` : ''}
             ${r.upiId ? `<div><b>UPI ID:</b> ${esc(r.upiId)}</div>` : ''}
@@ -1330,6 +1428,67 @@
         </article>`;
       }).join('')}
     </div>`;
+  }
+
+  function renderAdminReqBody(list, emptyMsg) {
+    const filtered = filterRows(list, searchQuery.admin, ['shopName', 'ownerName', 'phone', 'userEmail', 'address', 'status', 'need', 'notes', 'itemsText']);
+    return `
+      <div class="table-toolbar">
+        <input class="search-input" type="search" data-search="admin" value="${esc(searchQuery.admin || '')}" placeholder="Search shop, owner, phone, email or notes…" aria-label="Search requests">
+        <button class="btn sm ${adminViewMode === 'table' ? 'saffron' : 'ghost'}" data-act="admin-view-mode" data-val="table" type="button">Table</button>
+        <button class="btn sm ${adminViewMode === 'cards' ? 'saffron' : 'ghost'}" data-act="admin-view-mode" data-val="cards" type="button">Cards</button>
+        <button class="btn ghost sm" data-act="csv-admin-requests" type="button">↓ CSV</button>
+      </div>
+      ${adminViewMode === 'table'
+        ? renderAdminRequestsTable(filtered, list.length ? 'No matching requests found.' : emptyMsg)
+        : renderAdminCards(filtered, list.length ? 'No matching requests found.' : emptyMsg)}`;
+  }
+
+  function openAdminManageModal(id) {
+    const r = MY_REQUESTS.find(x => x.id === id);
+    if (!r) return;
+    let bg = $('#editModal');
+    if (!bg) {
+      bg = document.createElement('div');
+      bg.id = 'editModal';
+      bg.className = 'modal-bg';
+      bg.setAttribute('role', 'dialog');
+      bg.setAttribute('aria-modal', 'true');
+      document.body.appendChild(bg);
+      bg.addEventListener('click', e => { if (e.target === bg) closeEditModal(); });
+    }
+    bg.innerHTML = `<div class="modal">
+      <button class="close" data-act="close-edit" type="button" aria-label="Close">×</button>
+      <h2 style="font-size:24px;margin-top:0">${esc(r.shopName)}</h2>
+      <p class="small muted" style="margin:4px 0 12px">${esc(KSB.needLabel(r.need))} · ${esc(r.ownerName || 'Owner')} · ${esc(r.phone || '—')} · ${esc(r.userEmail || '—')}</p>
+      <div class="adm-meta-grid" style="margin-bottom:12px">
+        <div><b>Business:</b> ${r.mode === 'service' ? 'Service Shop' : 'Selling Store'}</div>
+        <div><b>Theme:</b> ${esc(admThemeName(r.theme))}</div>
+        <div><b>UI Style:</b> ${esc(admStyleName(r.uiStyle))}</div>
+        ${r.need !== 'website' ? `<div><b>Poster Size:</b> ${esc(admFmtName(r.posterFormat))}</div>` : ''}
+        ${r.address ? `<div><b>Address:</b> ${esc(r.address)}</div>` : ''}
+        ${r.hours ? `<div><b>Hours:</b> ${esc(r.hours)}</div>` : ''}
+        ${r.upiId ? `<div><b>UPI ID:</b> ${esc(r.upiId)}</div>` : ''}
+        ${r.offer ? `<div><b>Offer:</b> ${esc(r.offer)}</div>` : ''}
+        ${r.tagline ? `<div><b>Tagline:</b> ${esc(r.tagline)}</div>` : ''}
+      </div>
+      ${r.itemsText ? `<div class="adm-block" style="margin-bottom:10px"><b>${r.mode === 'service' ? 'Services / Features:' : 'Products / Items:'}</b><pre>${esc(r.itemsText)}</pre></div>` : ''}
+      ${r.notes ? `<div class="adm-block" style="margin-bottom:12px"><b>Custom Instructions:</b><pre>${esc(r.notes)}</pre></div>` : ''}
+      <form data-form="admin-save-req" data-id="${esc(r.id)}">
+        <div class="field"><label>Status</label>
+          <select name="status">
+            ${KSB.STATUS_LIST.map(s => `<option value="${s.key}"${r.status === s.key ? ' selected' : ''}>${s.label}</option>`).join('')}
+          </select>
+        </div>
+        <div class="field"><label>Delivery link (Website / Poster URL)</label><input name="deliveryUrl" value="${esc(r.deliveryUrl || '')}" placeholder="https://..."></div>
+        <div class="field"><label>Note to shopkeeper</label><input name="adminNote" value="${esc(r.adminNote || '')}" placeholder="Ready! Check the link above."></div>
+        <div class="grid2" style="margin-top:16px">
+          <button class="btn ghost full" data-act="close-edit" type="button">Cancel</button>
+          <button class="btn full" type="submit">Save update</button>
+        </div>
+      </form>
+    </div>`;
+    bg.classList.add('open');
   }
 
   function renderAdmin() {
@@ -1358,7 +1517,7 @@
             <button class="btn sm ${adminFilter === 'delivered' ? 'saffron' : 'ghost'}" data-act="admin-filter" data-val="delivered" type="button">Delivered</button>
           </div>
         </div>
-        ${renderAdminCards(list, `No ${adminFilter === 'all' ? '' : adminFilter.replace('_', ' ') + ' '}requests yet.`)}
+        ${renderAdminReqBody(list, `No ${adminFilter === 'all' ? '' : adminFilter.replace('_', ' ') + ' '}requests yet.`)}
       </div>`;
   }
 
@@ -1372,7 +1531,7 @@
         </div>`)}
       <div class="card">
         <div class="card-head"><h3>Active Queue</h3><span class="badge b-warn">${list.length} active</span></div>
-        ${renderAdminCards(list, 'All caught up! No pending or in-progress orders right now.')}
+        ${renderAdminReqBody(list, 'All caught up! No pending or in-progress orders right now.')}
       </div>`;
   }
 
@@ -1386,54 +1545,88 @@
         </div>`)}
       <div class="card">
         <div class="card-head"><h3>Completed Archive</h3><span class="badge b-good">${list.length} done</span></div>
-        ${renderAdminCards(list, 'No completed or delivered orders yet.')}
+        ${renderAdminReqBody(list, 'No completed or delivered orders yet.')}
       </div>`;
   }
 
   function renderAdminShops() {
     if (!isAdmin) return renderOverview();
-    const map = new Map();
-    MY_REQUESTS.forEach(r => {
-      const key = (r.userEmail || r.phone || r.shopName || 'unknown').toLowerCase();
-      if (!map.has(key)) {
-        map.set(key, {
-          shopName: r.shopName || '—',
-          ownerName: r.ownerName || '—',
-          phone: r.phone || '—',
-          email: r.userEmail || '—',
-          total: 0,
-          pending: 0,
-          done: 0
-        });
-      }
-      const s = map.get(key);
-      s.total++;
-      if (r.status === 'completed' || r.status === 'delivered') s.done++;
-      else s.pending++;
-    });
-    const shops = Array.from(map.values()).sort((a, b) => b.total - a.total);
+    const allShops = getMergedAdminShops();
+    const shops = filterRows(allShops, searchQuery.adminShops, ['shopName', 'ownerName', 'email', 'phone', 'gst', 'address', 'businessMode', 'provider']);
+    const totalSales = allShops.reduce((s, x) => s + x.salesRevenue, 0);
+    const totalBills = allShops.reduce((s, x) => s + x.billsCount, 0);
+    const totalReqs = allShops.reduce((s, x) => s + x.requestsTotal, 0);
     return `
-      ${pageHead('Shopkeepers', 'Every shopkeeper who has submitted a website or poster request', `
+      ${pageHead('Shopkeepers', 'Complete table of every registered shop & shopkeeper across Kaamsetu', `
         <div class="head-actions">
           <button class="btn ghost sm" data-act="admin-refresh" type="button">↻ Refresh</button>
         </div>`)}
-      <div class="kpis kpis-3">
-        ${kpi('Total shopkeepers', shops.length, 'Unique shops', '', 'k-blue')}
-        ${kpi('Total orders', MY_REQUESTS.length, 'Across all shops', '', 'k-teal')}
-        ${kpi('Delivered orders', MY_REQUESTS.filter(r => r.status === 'completed' || r.status === 'delivered').length, 'Completed builds', 'good', 'k-green')}
+      <div class="kpis kpis-4">
+        ${kpi('Total shopkeepers', allShops.length, 'Registered shops', '', 'k-blue')}
+        ${kpi('Total sales volume', money(totalSales), 'Across all shops', 'good', 'k-green')}
+        ${kpi('Total bills', totalBills, 'Invoices created', '', 'k-teal')}
+        ${kpi('Total requests', totalReqs, `${allShops.reduce((s, x) => s + x.requestsPending, 0)} pending`, '', 'k-amber')}
       </div>
       <div class="card">
-        <div class="card-head"><h3>Shopkeeper Directory</h3><span class="small muted">${shops.length} total</span></div>
+        <div class="card-head">
+          <h3>All Shops &amp; Shopkeepers Data</h3>
+          <span class="small muted">${shops.length} of ${allShops.length} shown</span>
+        </div>
+        <div class="table-toolbar">
+          <input class="search-input" type="search" data-search="adminShops" value="${esc(searchQuery.adminShops || '')}" placeholder="Search shop name, owner, email, phone, GST or address…" aria-label="Search shopkeepers">
+          <button class="btn ghost sm" data-act="csv-admin-shops" type="button">↓ CSV</button>
+        </div>
         ${shops.length ? `<div class="table-wrap"><table>
-          <thead><tr><th>Shop</th><th>Owner</th><th>Contact</th><th class="num">Total Orders</th><th class="num">Pending</th><th class="num">Done</th></tr></thead>
-          <tbody>${shops.map(s => `<tr>
-            <td><b>${esc(s.shopName)}</b></td>
-            <td>${esc(s.ownerName)}</td>
-            <td><div>${esc(s.phone)}</div><div class="small muted">${esc(s.email)}</div></td>
-            <td class="num"><b>${s.total}</b></td>
-            <td class="num ${s.pending ? 'bad' : ''}">${s.pending}</td>
-            <td class="num good">${s.done}</td>
-          </tr>`).join('')}</tbody></table></div>` : '<div class="empty">No shopkeepers yet.</div>'}
+          <thead><tr>
+            <th>Shop</th>
+            <th>Owner</th>
+            <th>Contact</th>
+            <th>GST / Login</th>
+            <th>Joined / Last Active</th>
+            <th class="num">Sales</th>
+            <th class="num">Expenses</th>
+            <th class="num">Net Profit</th>
+            <th class="num">Invest</th>
+            <th class="num">Bills</th>
+            <th class="num">Stock</th>
+            <th class="num">Credit</th>
+            <th class="num">Requests</th>
+          </tr></thead>
+          <tbody>${shops.map(s => {
+            const netProfit = (s.salesRevenue - s.salesCost) - s.expensesTotal;
+            return `<tr>
+              <td>
+                <b>${esc(s.shopName || 'My Shop')}</b>
+                ${s.businessMode ? `<div class="small muted">${s.businessMode === 'service' ? 'Service Shop' : 'Selling Store'}</div>` : ''}
+                ${s.address ? `<div class="small muted">${esc(s.address)}</div>` : ''}
+              </td>
+              <td>${esc(s.ownerName || '—')}</td>
+              <td>
+                <div>${esc(s.email || '—')}</div>
+                ${s.phone ? `<div class="small muted">${esc(s.phone)}</div>` : ''}
+              </td>
+              <td>
+                <div>${s.gst ? esc(s.gst) : '<span class="small muted">No GST</span>'}</div>
+                ${s.provider ? `<div class="small muted">${esc(s.provider)}</div>` : ''}
+              </td>
+              <td class="small">
+                <div>${esc(admDate(s.joinedAt))}</div>
+                <div class="muted">${s.lastSignInAt ? 'Seen ' + esc(admDate(s.lastSignInAt)) : 'Not signed in'}</div>
+              </td>
+              <td class="num"><div>${money(s.salesRevenue)}</div><div class="small muted">${s.salesCount} entries</div></td>
+              <td class="num"><div>${money(s.expensesTotal)}</div><div class="small muted">${s.expensesCount} entries</div></td>
+              <td class="num ${netProfit >= 0 ? 'good' : 'bad'}"><b>${netProfit < 0 ? '−' : ''}${money(Math.abs(netProfit))}</b></td>
+              <td class="num"><div>${money(s.investmentsTotal)}</div><div class="small muted">${s.investmentsCount}</div></td>
+              <td class="num"><div>${money(s.billsTotal)}</div><div class="small muted">${s.billsCount}</div></td>
+              <td class="num">${s.stockCount}</td>
+              <td class="num">${s.loansCount}</td>
+              <td class="num">
+                <div><b>${s.requestsTotal}</b></div>
+                ${s.requestsTotal ? `<div class="small muted">${s.requestsPending} pend · ${s.requestsDone} done</div>` : ''}
+              </td>
+            </tr>`;
+          }).join('')}</tbody>
+        </table></div>` : `<div class="empty">${allShops.length ? 'No matching shopkeepers found.' : 'No registered shopkeepers yet.'}</div>`}
       </div>`;
   }
 
@@ -1962,11 +2155,63 @@
       adminFilter = el.dataset.val || 'all';
       route({ keepScroll: true });
     }
+    else if (act === 'admin-view-mode') {
+      if (!isAdmin) return;
+      adminViewMode = el.dataset.val === 'cards' ? 'cards' : 'table';
+      route({ keepScroll: true });
+    }
+    else if (act === 'admin-manage-req') {
+      if (!isAdmin) return;
+      openAdminManageModal(el.dataset.id);
+    }
     else if (act === 'admin-refresh') {
       if (!isAdmin) return;
-      await refreshCustomRequests();
-      toast('Requests refreshed ✓');
+      await Promise.all([refreshCustomRequests(), refreshAdminShops()]);
+      toast('Data refreshed ✓');
       route({ keepScroll: true });
+    }
+    else if (act === 'csv-admin-requests') {
+      if (!isAdmin) return;
+      const csv = csvExport(MY_REQUESTS, [
+        { label: 'Shop', key: 'shopName' }, { label: 'Owner', key: 'ownerName' },
+        { label: 'Phone', key: 'phone' }, { label: 'Email', key: 'userEmail' },
+        { label: 'Need', get: r => KSB ? KSB.needLabel(r.need) : r.need },
+        { label: 'Business', get: r => r.mode === 'service' ? 'Service Shop' : 'Selling Store' },
+        { label: 'Theme', get: r => admThemeName(r.theme) },
+        { label: 'UI Style', get: r => admStyleName(r.uiStyle) },
+        { label: 'Poster Format', get: r => r.need !== 'website' ? admFmtName(r.posterFormat) : '' },
+        { label: 'Address', key: 'address' }, { label: 'Hours', key: 'hours' },
+        { label: 'UPI ID', key: 'upiId' }, { label: 'Tagline', key: 'tagline' },
+        { label: 'Offer', key: 'offer' }, { label: 'Items / Services', key: 'itemsText' },
+        { label: 'Notes', key: 'notes' }, { label: 'Status', key: 'status' },
+        { label: 'Delivery URL', key: 'deliveryUrl' }, { label: 'Admin Note', key: 'adminNote' },
+        { label: 'Submitted', key: 'createdAt' }
+      ]);
+      downloadFile(csv, 'kaamsetu-requests-' + today() + '.csv', 'text/csv;charset=utf-8');
+      toast('Requests CSV exported ✓');
+    }
+    else if (act === 'csv-admin-shops') {
+      if (!isAdmin) return;
+      const rows = getMergedAdminShops();
+      const csv = csvExport(rows, [
+        { label: 'Shop Name', key: 'shopName' }, { label: 'Owner Name', key: 'ownerName' },
+        { label: 'Email', key: 'email' }, { label: 'Phone', key: 'phone' },
+        { label: 'GST', key: 'gst' }, { label: 'Login Provider', key: 'provider' },
+        { label: 'Business Type', get: r => r.businessMode === 'service' ? 'Service Shop' : (r.businessMode === 'sell' ? 'Selling Store' : '') },
+        { label: 'Address', key: 'address' }, { label: 'Joined', key: 'joinedAt' },
+        { label: 'Last Sign In', key: 'lastSignInAt' },
+        { label: 'Sales Count', key: 'salesCount' }, { label: 'Sales Revenue', key: 'salesRevenue' },
+        { label: 'Sales Cost', key: 'salesCost' },
+        { label: 'Expenses Count', key: 'expensesCount' }, { label: 'Expenses Total', key: 'expensesTotal' },
+        { label: 'Net Profit', get: r => (r.salesRevenue - r.salesCost) - r.expensesTotal },
+        { label: 'Investments Count', key: 'investmentsCount' }, { label: 'Investments Total', key: 'investmentsTotal' },
+        { label: 'Bills Count', key: 'billsCount' }, { label: 'Bills Total', key: 'billsTotal' },
+        { label: 'Stock Items', key: 'stockCount' }, { label: 'Credit Records', key: 'loansCount' },
+        { label: 'Requests Total', key: 'requestsTotal' }, { label: 'Requests Pending', key: 'requestsPending' },
+        { label: 'Requests Done', key: 'requestsDone' }
+      ]);
+      downloadFile(csv, 'kaamsetu-shopkeepers-' + today() + '.csv', 'text/csv;charset=utf-8');
+      toast('Shopkeepers CSV exported ✓');
     }
     else if (act === 'admin-del-req') {
       if (!isAdmin) return;
@@ -2509,6 +2754,7 @@
         }
         const rec = MY_REQUESTS.find(r => r.id === id);
         if (rec) { rec.status = status; rec.adminNote = adminNote; rec.deliveryUrl = deliveryUrl; persistMyRequests(); }
+        closeEditModal();
         toast('Request updated ✓');
         route({ keepScroll: true });
       } catch (err) {

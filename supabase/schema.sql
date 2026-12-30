@@ -195,3 +195,129 @@ create policy custom_requests_delete_admin on custom_requests
   for delete using (
     lower(coalesce(auth.jwt() ->> 'email', '')) = 'pradeepkumarkumar0780@gmail.com'
   );
+
+-- ---------- admin_get_shops_overview (Admin-only RPC for Shops & Shopkeepers table) ----------
+create or replace function public.admin_get_shops_overview()
+returns table (
+  user_id uuid,
+  email text,
+  owner_name text,
+  shop_name text,
+  gst text,
+  provider text,
+  joined_at timestamptz,
+  last_sign_in_at timestamptz,
+  phone text,
+  address text,
+  business_mode text,
+  sales_count bigint,
+  sales_revenue numeric,
+  sales_cost numeric,
+  expenses_count bigint,
+  expenses_total numeric,
+  investments_count bigint,
+  investments_total numeric,
+  loans_count bigint,
+  bills_count bigint,
+  bills_total numeric,
+  stock_count bigint,
+  requests_total bigint,
+  requests_pending bigint,
+  requests_done bigint
+)
+language plpgsql
+security definer
+set search_path = public, auth
+as $$
+begin
+  if lower(coalesce(auth.jwt() ->> 'email', '')) <> 'pradeepkumarkumar0780@gmail.com' then
+    raise exception 'Forbidden: admin access only' using errcode = '42501';
+  end if;
+
+  return query
+  with req_agg as (
+    select
+      cr.user_id,
+      count(*)::bigint as requests_total,
+      count(*) filter (where cr.status in ('pending', 'in_progress'))::bigint as requests_pending,
+      count(*) filter (where cr.status in ('completed', 'delivered'))::bigint as requests_done,
+      (array_agg(cr.shop_name order by cr.created_at desc) filter (where nullif(trim(cr.shop_name), '') is not null))[1] as req_shop_name,
+      (array_agg(cr.owner_name order by cr.created_at desc) filter (where nullif(trim(cr.owner_name), '') is not null))[1] as req_owner_name,
+      (array_agg(cr.phone order by cr.created_at desc) filter (where nullif(trim(cr.phone), '') is not null))[1] as req_phone,
+      (array_agg(cr.address order by cr.created_at desc) filter (where nullif(trim(cr.address), '') is not null))[1] as req_address,
+      (array_agg(cr.mode order by cr.created_at desc) filter (where nullif(trim(cr.mode), '') is not null))[1] as req_mode
+    from public.custom_requests cr
+    group by cr.user_id
+  ),
+  sales_agg as (
+    select s.user_id, count(*)::bigint as cnt, coalesce(sum(s.amount), 0) as rev, coalesce(sum(s.cost), 0) as cst
+    from public.sales s
+    group by s.user_id
+  ),
+  exp_agg as (
+    select e.user_id, count(*)::bigint as cnt, coalesce(sum(e.amount), 0) as total
+    from public.expenses e
+    group by e.user_id
+  ),
+  inv_agg as (
+    select i.user_id, count(*)::bigint as cnt, coalesce(sum(i.amount), 0) as total
+    from public.investments i
+    group by i.user_id
+  ),
+  loan_agg as (
+    select l.user_id, count(*)::bigint as cnt
+    from public.loans l
+    group by l.user_id
+  ),
+  bill_agg as (
+    select b.user_id, count(*)::bigint as cnt, coalesce(sum(b.total), 0) as total
+    from public.bills b
+    group by b.user_id
+  ),
+  stock_agg as (
+    select st.user_id, count(*)::bigint as cnt
+    from public.stock st
+    group by st.user_id
+  )
+  select
+    u.id as user_id,
+    coalesce(u.email, '')::text as email,
+    coalesce(nullif(trim(u.raw_user_meta_data ->> 'name'), ''), ra.req_owner_name, '')::text as owner_name,
+    coalesce(nullif(trim(u.raw_user_meta_data ->> 'shop'), ''), ra.req_shop_name, 'My Shop')::text as shop_name,
+    coalesce(nullif(trim(u.raw_user_meta_data ->> 'gst'), ''), '')::text as gst,
+    coalesce(u.raw_app_meta_data ->> 'provider', 'email')::text as provider,
+    u.created_at as joined_at,
+    u.last_sign_in_at as last_sign_in_at,
+    coalesce(ra.req_phone, '')::text as phone,
+    coalesce(ra.req_address, '')::text as address,
+    coalesce(ra.req_mode, '')::text as business_mode,
+    coalesce(sa.cnt, 0)::bigint as sales_count,
+    coalesce(sa.rev, 0)::numeric as sales_revenue,
+    coalesce(sa.cst, 0)::numeric as sales_cost,
+    coalesce(ea.cnt, 0)::bigint as expenses_count,
+    coalesce(ea.total, 0)::numeric as expenses_total,
+    coalesce(ia.cnt, 0)::bigint as investments_count,
+    coalesce(ia.total, 0)::numeric as investments_total,
+    coalesce(la.cnt, 0)::bigint as loans_count,
+    coalesce(ba.cnt, 0)::bigint as bills_count,
+    coalesce(ba.total, 0)::numeric as bills_total,
+    coalesce(sta.cnt, 0)::bigint as stock_count,
+    coalesce(ra.requests_total, 0)::bigint as requests_total,
+    coalesce(ra.requests_pending, 0)::bigint as requests_pending,
+    coalesce(ra.requests_done, 0)::bigint as requests_done
+  from auth.users u
+  left join req_agg ra on ra.user_id = u.id
+  left join sales_agg sa on sa.user_id = u.id
+  left join exp_agg ea on ea.user_id = u.id
+  left join inv_agg ia on ia.user_id = u.id
+  left join loan_agg la on la.user_id = u.id
+  left join bill_agg ba on ba.user_id = u.id
+  left join stock_agg sta on sta.user_id = u.id
+  where lower(coalesce(u.email, '')) <> 'pradeepkumarkumar0780@gmail.com'
+  order by u.created_at desc;
+end;
+$$;
+
+revoke all on function public.admin_get_shops_overview() from public, anon;
+grant execute on function public.admin_get_shops_overview() to authenticated;
+
