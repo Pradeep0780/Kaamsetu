@@ -152,5 +152,259 @@
     return Array.from(H).map(x => (x >>> 0).toString(16).padStart(8, '0')).join('');
   }
 
-  return { esc, money, sum, loanOut, inM, shiftMonth, monthName, shortMonth, groupBy, computeStats, change, diffById, sha256, locale, billTotals, nextBillNumber };
+  // Bill math with optional GST (CGST + SGST split equally).
+  // Kept separate from billTotals so existing callers & tests remain unchanged.
+  function billTotalsWithGst(items, discount, gstPct) {
+    const base = billTotals(items, discount);
+    const rate = Math.max(0, Math.min(100, Number(gstPct) || 0));
+    const gst = rate > 0 ? Math.round(base.total * rate) / 100 : 0;
+    const cgst = Math.round(gst * 50) / 100;
+    const sgst = Math.round((gst - cgst) * 100) / 100;
+    return { subtotal: base.subtotal, discount: base.discount, taxable: base.total, gstPct: rate, gst, cgst, sgst, total: base.total + gst };
+  }
+
+  // Credit / loan portfolio summary relative to `todayStr` ('YYYY-MM-DD').
+  function loanSummary(loans, todayStr) {
+    const list = loans || [];
+    const t = String(todayStr || '');
+    let outCustomers = 0, outSuppliers = 0, overdueCount = 0, overdueAmount = 0, dueSoonCount = 0, dueSoonAmount = 0;
+    const plus7 = t ? (() => {
+      const [y, m, d] = t.split('-').map(Number);
+      if (!y || !m || !d) return '';
+      const dt = new Date(y, m - 1, d + 7);
+      return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+    })() : '';
+    list.forEach(l => {
+      if (!l) return;
+      const out = Math.max(0, loanOut(l));
+      if (out <= 0) return;
+      if (l.kind === 'lend') {
+        outCustomers += out;
+        if (l.due && t && l.due < t) { overdueCount++; overdueAmount += out; }
+        else if (l.due && t && plus7 && l.due <= plus7) { dueSoonCount++; dueSoonAmount += out; }
+      } else if (l.kind === 'borrow') {
+        outSuppliers += out;
+        if (l.due && t && l.due <= (plus7 || t)) { dueSoonCount++; dueSoonAmount += out; }
+      }
+    });
+    return { outCustomers, outSuppliers, overdueCount, overdueAmount, dueSoonCount, dueSoonAmount };
+  }
+
+  // Top-selling items aggregated by trimmed lower-case title.
+  function topItems(sales, limit) {
+    const n = Math.max(1, Number(limit) || 5);
+    const map = {};
+    (sales || []).forEach(s => {
+      if (!s) return;
+      const raw = String(s.title || 'Item').trim() || 'Item';
+      const key = raw.toLowerCase();
+      if (!map[key]) map[key] = { title: raw, revenue: 0, cost: 0, profit: 0, count: 0 };
+      const amt = Number(s.amount) || 0;
+      const cost = Number(s.cost) || 0;
+      map[key].revenue += amt;
+      map[key].cost += cost;
+      map[key].profit += (amt - cost);
+      map[key].count += 1;
+    });
+    return Object.values(map)
+      .sort((a, b) => b.revenue - a.revenue || b.profit - a.profit)
+      .slice(0, n);
+  }
+
+  // Plain-language, actionable shopkeeper insights for month `k`.
+  function buildInsights(D, k, todayStr) {
+    D = D || {};
+    const cur = computeStats(D, k);
+    const prevKey = shiftMonth(k, -1);
+    const prev = computeStats(D, prevKey);
+    const out = [];
+
+    if (cur.sales.length === 0 && cur.exp.length === 0) {
+      out.push({ tone: 'info', icon: '✦', title: 'Fresh month ready', text: 'Log your first sale or expense today to unlock profit margins and expense advice.' });
+    } else {
+      if (cur.net > 0) {
+        const margin = cur.revenue > 0 ? Math.round((cur.net / cur.revenue) * 100) : 0;
+        out.push({
+          tone: 'good', icon: '▲',
+          title: `Net profit of ${money(cur.net)} (${margin}% of sales)`,
+          text: prev.net > 0 && cur.net > prev.net
+            ? `Up ${money(cur.net - prev.net)} compared with ${shortMonth(prevKey)}. Keep this pace up!`
+            : `After all expenses of ${money(cur.loss)}, your shop stayed profitable this month.`
+        });
+      } else if (cur.net < 0) {
+        out.push({
+          tone: 'bad', icon: '▼',
+          title: `Net loss of ${money(Math.abs(cur.net))} this month`,
+          text: `Expenses (${money(cur.loss)}) are higher than gross profit (${money(cur.profit)}). Review your top expense categories.`
+        });
+      }
+
+      if (cur.loss > 0 && prev.loss > 0) {
+        const diffPct = Math.round(((cur.loss - prev.loss) / prev.loss) * 100);
+        if (diffPct >= 15) {
+          out.push({
+            tone: 'warn', icon: '!',
+            title: `Expenses jumped ${diffPct}% vs ${shortMonth(prevKey)}`,
+            text: `You spent ${money(cur.loss)} vs ${money(prev.loss)} last month. Check where the extra money went.`
+          });
+        } else if (diffPct <= -10) {
+          out.push({
+            tone: 'good', icon: '✓',
+            title: `Expenses down ${Math.abs(diffPct)}% vs ${shortMonth(prevKey)}`,
+            text: `Great control — you saved ${money(prev.loss - cur.loss)} compared with last month.`
+          });
+        }
+      }
+
+      const cats = groupBy(cur.exp, 'category');
+      if (cats.length && cur.loss > 0) {
+        const top = cats[0];
+        const share = Math.round((top.total / cur.loss) * 100);
+        if (share >= 40) {
+          out.push({
+            tone: 'info', icon: '◎',
+            title: `${top.name} is ${share}% of all expenses`,
+            text: `Your biggest cost this month is ${top.name} at ${money(top.total)}.`
+          });
+        }
+      }
+
+      if (cur.revenue > 0 && cur.profit / cur.revenue < 0.12) {
+        out.push({
+          tone: 'warn', icon: '%',
+          title: 'Thin gross margin',
+          text: `Gross margin is ${Math.round((cur.profit / cur.revenue) * 100)}% of sales. Double-check cost prices or focus on higher-margin items.`
+        });
+      }
+    }
+
+    const ls = loanSummary(D.loans, todayStr);
+    if (ls.overdueCount > 0) {
+      out.push({
+        tone: 'bad', icon: '⏰',
+        title: `${ls.overdueCount} overdue customer payment${ls.overdueCount === 1 ? '' : 's'} (${money(ls.overdueAmount)})`,
+        text: 'Open Lend to send a polite WhatsApp reminder and recover pending credit faster.'
+      });
+    } else if (ls.outCustomers > 0) {
+      out.push({
+        tone: 'info', icon: '₹',
+        title: `${money(ls.outCustomers)} pending with customers`,
+        text: `No overdue accounts right now. ${money(cur.collected)} collected in ${shortMonth(k)}.`
+      });
+    }
+    return out.slice(0, 4);
+  }
+
+  // Last N days daily revenue vs expense series ending on `endDate` ('YYYY-MM-DD').
+  function dailyTrend(sales, expenses, days, endDate) {
+    const count = Math.max(1, Number(days) || 14);
+    const [y, m, d] = String(endDate || '').split('-').map(Number);
+    const end = (y && m && d) ? new Date(y, m - 1, d) : new Date();
+    const saleMap = {}, expMap = {};
+    (sales || []).forEach(s => { if (s && s.date) saleMap[s.date] = (saleMap[s.date] || 0) + (Number(s.amount) || 0); });
+    (expenses || []).forEach(e => { if (e && e.date) expMap[e.date] = (expMap[e.date] || 0) + (Number(e.amount) || 0); });
+    const out = [];
+    for (let i = count - 1; i >= 0; i--) {
+      const dt = new Date(end.getFullYear(), end.getMonth(), end.getDate() - i);
+      const key = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+      out.push({ date: key, label: String(dt.getDate()), revenue: saleMap[key] || 0, expense: expMap[key] || 0 });
+    }
+    return out;
+  }
+
+  // Case-insensitive search across selected object fields.
+  function filterRows(rows, query, fields) {
+    const q = String(query || '').trim().toLowerCase();
+    if (!q) return rows || [];
+    const cols = fields || [];
+    return (rows || []).filter(r => r && cols.some(f => String(r[f] ?? '').toLowerCase().includes(q)));
+  }
+
+  // RFC-4180 CSV serialization with UTF-8 BOM support for Excel Hindi/₹ display.
+  function csvCell(v) {
+    const s = String(v ?? '');
+    return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+  }
+  function csvExport(rows, headers) {
+    const cols = headers || [];
+    const lines = [cols.map(h => csvCell(h.label)).join(',')];
+    (rows || []).forEach(r => {
+      lines.push(cols.map(h => csvCell(typeof h.get === 'function' ? h.get(r) : (r && r[h.key]))).join(','));
+    });
+    return '\uFEFF' + lines.join('\r\n');
+  }
+
+  // Backup validation and deduplicating merge by `id`.
+  function validateBackup(data) {
+    if (!data || typeof data !== 'object' || Array.isArray(data)) return { ok: false, error: 'Backup file must be a JSON object.' };
+    const keys = ['sales', 'expenses', 'investments', 'loans'];
+    for (const k of keys) {
+      if (data[k] !== undefined && !Array.isArray(data[k])) return { ok: false, error: `Invalid "${k}" list in backup.` };
+    }
+    if (data.bills !== undefined && !Array.isArray(data.bills)) return { ok: false, error: 'Invalid "bills" list in backup.' };
+    const counts = {
+      sales: (data.sales || []).length,
+      expenses: (data.expenses || []).length,
+      investments: (data.investments || []).length,
+      loans: (data.loans || []).length,
+      bills: (data.bills || []).length
+    };
+    return { ok: true, counts };
+  }
+
+  function mergeById(existing, incoming) {
+    const seen = new Map();
+    (existing || []).forEach(item => { if (item && item.id) seen.set(item.id, item); });
+    let added = 0;
+    (incoming || []).forEach(item => {
+      if (!item || !item.id) return;
+      if (!seen.has(item.id)) { seen.set(item.id, item); added++; }
+    });
+    return { rows: Array.from(seen.values()), added };
+  }
+
+  function mergeBackup(current, incoming) {
+    current = current || {};
+    incoming = incoming || {};
+    const sales = mergeById(current.sales, incoming.sales);
+    const expenses = mergeById(current.expenses, incoming.expenses);
+    const investments = mergeById(current.investments, incoming.investments);
+    const loans = mergeById(current.loans, incoming.loans);
+    const bills = mergeById(current.bills, incoming.bills);
+    return {
+      data: { sales: sales.rows, expenses: expenses.rows, investments: investments.rows, loans: loans.rows },
+      bills: bills.rows,
+      added: sales.added + expenses.added + investments.added + loans.added + bills.added
+    };
+  }
+
+  // Ready-to-send WhatsApp message texts (plain, polite, bilingual).
+  function whatsappReminderText(shop, loan, outAmount, lang) {
+    const s = String(shop || 'Our Shop').trim() || 'Our Shop';
+    const p = String((loan && loan.party) || '').trim();
+    const amt = money(Math.max(0, Number(outAmount) || 0));
+    const due = loan && loan.due ? loan.due : '';
+    if (lang === 'hi') {
+      return `नमस्ते${p ? ' ' + p : ''}, ${s} की ओर से यह एक विनम्र रिमाइंडर है कि आपका ${amt} का बकाया भुगतान बाकी है${due ? ` (देय तारीख: ${due})` : ''}। कृपया सुविधा के अनुसार भुगतान कर दें। धन्यवाद!`;
+    }
+    return `Hello${p ? ' ' + p : ''}, this is a polite reminder from ${s} regarding your pending balance of ${amt}${due ? ` (due: ${due})` : ''}. Please clear it at your convenience. Thank you!`;
+  }
+
+  function whatsappBillText(shop, bill, lang) {
+    const s = String(shop || 'Our Shop').trim() || 'Our Shop';
+    const b = bill || {};
+    const lines = (b.items || []).map(it => `• ${it.name} (${Number(it.qty)} × ${money(it.rate)}) = ${money((Number(it.qty) || 0) * (Number(it.rate) || 0))}`).join('\n');
+    if (lang === 'hi') {
+      return `*${s}*\nबिल नं.: ${b.number || ''}\nतारीख: ${b.date || ''}\n${lines}\n${b.discount ? `छूट: −${money(b.discount)}\n` : ''}${b.gst ? `GST (${b.gstPct}%): ${money(b.gst)}\n` : ''}*कुल रकम: ${money(b.total)}*\nधन्यवाद!`;
+    }
+    return `*${s}*\nBill No: ${b.number || ''}\nDate: ${b.date || ''}\n${lines}\n${b.discount ? `Discount: −${money(b.discount)}\n` : ''}${b.gst ? `GST (${b.gstPct}%): ${money(b.gst)}\n` : ''}*Total: ${money(b.total)}*\nThank you for your business!`;
+  }
+
+  return {
+    esc, money, sum, loanOut, inM, shiftMonth, monthName, shortMonth, groupBy,
+    computeStats, change, diffById, sha256, locale, billTotals, nextBillNumber,
+    billTotalsWithGst, loanSummary, topItems, buildInsights, dailyTrend,
+    filterRows, csvCell, csvExport, validateBackup, mergeBackup,
+    whatsappReminderText, whatsappBillText
+  };
 });

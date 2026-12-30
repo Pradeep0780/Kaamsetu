@@ -128,6 +128,19 @@
     window.addEventListener('appinstalled', () => toast('KAAMSETU installed on your phone!'));
   }
 
+  // Quick language switcher (English ⇄ हिन्दी) on the landing navbar
+  const langBtn = $('#landLangBtn');
+  if (langBtn) {
+    let cur = 'en';
+    try { cur = localStorage.getItem('ks:lang') || 'en'; } catch (e) { /* private mode */ }
+    langBtn.textContent = cur === 'hi' ? 'EN' : 'हिन्दी';
+    langBtn.addEventListener('click', () => {
+      const next = cur === 'hi' ? 'en' : 'hi';
+      try { localStorage.setItem('ks:lang', next); } catch (e) { /* private mode */ }
+      location.reload();
+    });
+  }
+
   // Voice entry for the sign-up form fields (mic buttons appear only in supported browsers)
   if (window.KAAMSETU_VOICE && window.KAAMSETU_VOICE.enhance) {
     window.KAAMSETU_VOICE.enhance(document.getElementById('signupForm'));

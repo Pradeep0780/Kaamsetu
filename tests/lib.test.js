@@ -175,3 +175,136 @@ test('nextBillNumber pads and increments the max suffix', () => {
   assert.equal(L.nextBillNumber([{ number: 'INV-0007' }, { number: 'INV-0003' }, { number: 'garbage' }]), 'INV-0008');
   assert.equal(L.nextBillNumber([{ number: 'INV-1042' }], 'SK-'), 'SK-1043');
 });
+
+/* ---------- billTotalsWithGst ---------- */
+test('billTotalsWithGst splits GST into CGST + SGST accurately', () => {
+  const items = [{ name: 'Oil', qty: 2, rate: 500 }];
+  const r = L.billTotalsWithGst(items, 0, 18);
+  assert.equal(r.subtotal, 1000);
+  assert.equal(r.taxable, 1000);
+  assert.equal(r.gstPct, 18);
+  assert.equal(r.gst, 180);
+  assert.equal(r.cgst, 90);
+  assert.equal(r.sgst, 90);
+  assert.equal(r.total, 1180);
+
+  const zero = L.billTotalsWithGst(items, 100, 0);
+  assert.equal(zero.gst, 0);
+  assert.equal(zero.total, 900);
+});
+
+/* ---------- loanSummary ---------- */
+test('loanSummary computes customer/supplier totals and overdue counts', () => {
+  const loans = [
+    { kind: 'lend', amount: 5000, due: '2026-01-01', repayments: [{ amount: 1000 }] }, // overdue 4000
+    { kind: 'lend', amount: 2000, due: '2026-01-12', repayments: [] },                  // due soon 2000
+    { kind: 'lend', amount: 3000, due: '2026-01-01', repayments: [{ amount: 3000 }] }, // settled
+    { kind: 'borrow', amount: 8000, due: '2026-02-01', repayments: [{ amount: 2000 }] } // supplier 6000
+  ];
+  const s = L.loanSummary(loans, '2026-01-10');
+  assert.equal(s.outCustomers, 6000);
+  assert.equal(s.outSuppliers, 6000);
+  assert.equal(s.overdueCount, 1);
+  assert.equal(s.overdueAmount, 4000);
+  assert.equal(s.dueSoonCount, 1);
+  assert.equal(s.dueSoonAmount, 2000);
+});
+
+/* ---------- topItems ---------- */
+test('topItems aggregates case-insensitively and sorts by revenue', () => {
+  const sales = [
+    { title: 'Atta 10kg', amount: 400, cost: 300 },
+    { title: 'atta 10kg ', amount: 800, cost: 600 },
+    { title: 'Sugar 5kg', amount: 500, cost: 420 }
+  ];
+  const top = L.topItems(sales, 2);
+  assert.equal(top.length, 2);
+  assert.equal(top[0].title, 'Atta 10kg');
+  assert.equal(top[0].revenue, 1200);
+  assert.equal(top[0].profit, 300);
+  assert.equal(top[0].count, 2);
+  assert.equal(top[1].title, 'Sugar 5kg');
+});
+
+/* ---------- buildInsights ---------- */
+test('buildInsights flags profit, expense spikes, and overdue loans', () => {
+  const D = {
+    sales: [{ date: '2026-03-05', amount: 10000, cost: 7000 }],
+    expenses: [
+      { date: '2026-02-05', amount: 1000, category: 'Rent' },
+      { date: '2026-03-05', amount: 2000, category: 'Rent' }
+    ],
+    investments: [],
+    loans: [{ kind: 'lend', party: 'Raju', amount: 1500, due: '2026-02-01', repayments: [] }]
+  };
+  const ins = L.buildInsights(D, '2026-03', '2026-03-10');
+  assert.ok(ins.length >= 2);
+  assert.ok(ins.some(x => x.tone === 'good' && /Net profit/.test(x.title)));
+  assert.ok(ins.some(x => x.tone === 'warn' && /Expenses jumped/.test(x.title)));
+  assert.ok(ins.some(x => x.tone === 'bad' && /overdue/.test(x.title)));
+  assert.ok(L.buildInsights({}, '2026-03', '2026-03-10').some(x => /Fresh month/.test(x.title)));
+});
+
+/* ---------- dailyTrend ---------- */
+test('dailyTrend builds contiguous daily series ending on endDate', () => {
+  const trend = L.dailyTrend(
+    [{ date: '2026-03-10', amount: 500 }, { date: '2026-03-10', amount: 250 }],
+    [{ date: '2026-03-09', amount: 100 }],
+    3,
+    '2026-03-10'
+  );
+  assert.equal(trend.length, 3);
+  assert.deepEqual(trend.map(x => x.date), ['2026-03-08', '2026-03-09', '2026-03-10']);
+  assert.equal(trend[1].expense, 100);
+  assert.equal(trend[2].revenue, 750);
+});
+
+/* ---------- filterRows ---------- */
+test('filterRows filters case-insensitively across specified fields', () => {
+  const rows = [
+    { title: 'Rice 25kg', category: 'Grains' },
+    { title: 'Milk 1L', category: 'Dairy' }
+  ];
+  assert.equal(L.filterRows(rows, '', ['title']).length, 2);
+  assert.equal(L.filterRows(rows, 'dairy', ['title', 'category']).length, 1);
+  assert.equal(L.filterRows(rows, 'rice', ['title']).length, 1);
+  assert.equal(L.filterRows(rows, 'nope', ['title', 'category']).length, 0);
+});
+
+/* ---------- csvExport ---------- */
+test('csvExport emits UTF-8 BOM and RFC-4180 escaped cells', () => {
+  const csv = L.csvExport(
+    [{ name: 'Atta, "Premium"', amount: 500 }],
+    [{ label: 'Item', key: 'name' }, { label: 'Amt', key: 'amount' }]
+  );
+  assert.ok(csv.startsWith('\uFEFFItem,Amt\r\n'));
+  assert.ok(csv.includes('"Atta, ""Premium""",500'));
+});
+
+/* ---------- validateBackup / mergeBackup ---------- */
+test('validateBackup and mergeBackup deduplicate safely by id', () => {
+  assert.equal(L.validateBackup(null).ok, false);
+  assert.equal(L.validateBackup({ sales: 'bad' }).ok, false);
+  assert.equal(L.validateBackup({ sales: [{ id: '1' }], bills: [] }).ok, true);
+
+  const cur = { sales: [{ id: 'a', amount: 100 }], expenses: [], investments: [], loans: [], bills: [] };
+  const inc = { sales: [{ id: 'a', amount: 999 }, { id: 'b', amount: 200 }], bills: [{ id: 'b1' }] };
+  const merged = L.mergeBackup(cur, inc);
+  assert.equal(merged.added, 2);
+  assert.equal(merged.data.sales.length, 2);
+  assert.equal(merged.data.sales[0].amount, 100); // existing row preserved
+  assert.equal(merged.bills.length, 1);
+});
+
+/* ---------- WhatsApp helpers ---------- */
+test('WhatsApp message helpers format English and Hindi cleanly', () => {
+  const msgEn = L.whatsappReminderText('Sharma Kirana', { party: 'Ramesh', due: '2026-04-01' }, 1500, 'en');
+  assert.match(msgEn, /Sharma Kirana/);
+  assert.match(msgEn, /₹1,500/);
+  const msgHi = L.whatsappReminderText('Sharma Kirana', { party: 'Ramesh' }, 1500, 'hi');
+  assert.match(msgHi, /नमस्ते/);
+  const billMsg = L.whatsappBillText('Sharma Kirana', { number: 'INV-0001', date: '2026-03-10', items: [{ name: 'Tea', qty: 2, rate: 100 }], total: 200 }, 'en');
+  assert.match(billMsg, /INV-0001/);
+  assert.match(billMsg, /₹200/);
+});
+
