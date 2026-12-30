@@ -442,7 +442,268 @@
 </html>`;
   }
 
-  const api = { THEMES, UI_STYLES, SELL_ICONS, SERV_ICONS, defaultConfig, sampleConfig, generateAppHtml };
+  const POSTER_FORMATS = [
+    { key: 'square', name: 'Square Post', w: 1080, h: 1080 },
+    { key: 'story',  name: 'WhatsApp Status', w: 1080, h: 1920 },
+    { key: 'banner', name: 'Banner', w: 1200, h: 675 }
+  ];
+
+  const POSTER_STYLES = [
+    { key: 'bold',  name: 'Bold Gradient' },
+    { key: 'clean', name: 'Clean Printable' }
+  ];
+
+  function roundRectPath(ctx, x, y, w, h, r) {
+    const rr = Math.min(r, w / 2, h / 2);
+    ctx.beginPath();
+    ctx.moveTo(x + rr, y);
+    ctx.arcTo(x + w, y, x + w, y + h, rr);
+    ctx.arcTo(x + w, y + h, x, y + h, rr);
+    ctx.arcTo(x, y + h, x, y, rr);
+    ctx.arcTo(x, y, x + w, y, rr);
+    ctx.closePath();
+  }
+
+  function wrapLines(ctx, text, maxW, maxLines) {
+    const words = String(text || '').trim().split(/\s+/).filter(Boolean);
+    if (!words.length) return [];
+    const lines = [];
+    let cur = words[0];
+    for (let i = 1; i < words.length; i++) {
+      const next = cur + ' ' + words[i];
+      if (ctx.measureText(next).width <= maxW) cur = next;
+      else {
+        lines.push(cur);
+        cur = words[i];
+        if (lines.length === maxLines - 1) break;
+      }
+    }
+    lines.push(cur);
+    return lines.slice(0, maxLines);
+  }
+
+  function loadImageSafe(src) {
+    return new Promise(resolve => {
+      if (!src || typeof Image === 'undefined') return resolve(null);
+      const img = new Image();
+      img.onload = () => resolve(img);
+      img.onerror = () => resolve(null);
+      img.src = src;
+    });
+  }
+
+  async function renderPoster(canvas, cfg, opts) {
+    if (!canvas || !canvas.getContext) return;
+    const c = Object.assign(defaultConfig(), cfg || {});
+    const o = Object.assign({ format: 'square', style: 'bold' }, opts || {});
+    const fmt = POSTER_FORMATS.find(f => f.key === o.format) || POSTER_FORMATS[0];
+    const theme = THEMES.find(t => t.key === c.theme) || THEMES[0];
+    const isBold = o.style !== 'clean';
+    const isService = c.mode === 'service';
+    const W = fmt.w, H = fmt.h;
+    canvas.width = W;
+    canvas.height = H;
+    const ctx = canvas.getContext('2d');
+    const pad = Math.round(Math.min(W, H) * 0.065);
+    const font = '"Plus Jakarta Sans","Inter",system-ui,-apple-system,"Noto Sans Devanagari",sans-serif';
+
+    // Background
+    if (isBold) {
+      const g = ctx.createLinearGradient(0, 0, W, H);
+      g.addColorStop(0, theme.primary);
+      g.addColorStop(1, theme.primaryDark);
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, W, H);
+      // Soft decorative circles
+      ctx.fillStyle = 'rgba(255,255,255,0.08)';
+      ctx.beginPath(); ctx.arc(W * 0.92, H * 0.08, Math.min(W, H) * 0.28, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(W * 0.06, H * 0.94, Math.min(W, H) * 0.24, 0, Math.PI * 2); ctx.fill();
+    } else {
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, W, H);
+      // Top accent bar & clean outer frame
+      ctx.fillStyle = theme.primary;
+      ctx.fillRect(0, 0, W, 18);
+      ctx.strokeStyle = theme.primary;
+      ctx.lineWidth = 6;
+      roundRectPath(ctx, 22, 34, W - 44, H - 56, 26);
+      ctx.stroke();
+    }
+
+    const ink = isBold ? '#ffffff' : '#0f172a';
+    const muted = isBold ? 'rgba(255,255,255,0.86)' : '#475569';
+    const cardBg = isBold ? 'rgba(255,255,255,0.14)' : theme.soft;
+    const cardStroke = isBold ? 'rgba(255,255,255,0.22)' : 'rgba(15,23,42,0.08)';
+    let y = pad + (isBold ? 0 : 12);
+
+    // Top badge
+    const badgeText = isService ? '✨ SERVICES & BOOKING' : '🛍️ SPECIAL STORE OFFER';
+    ctx.font = `700 ${fmt.key === 'banner' ? 20 : 24}px ${font}`;
+    const bw = ctx.measureText(badgeText).width + 44;
+    ctx.fillStyle = isBold ? 'rgba(255,255,255,0.2)' : theme.soft;
+    roundRectPath(ctx, pad, y, bw, 46, 999);
+    ctx.fill();
+    ctx.fillStyle = isBold ? '#ffffff' : theme.primary;
+    ctx.textBaseline = 'middle';
+    ctx.fillText(badgeText, pad + 22, y + 23);
+    y += 74;
+
+    // Shop Name
+    const shopName = String(c.shopName || (isService ? 'My Service Shop' : 'My Online Shop')).trim();
+    const titleSize = fmt.key === 'banner' ? 54 : fmt.key === 'story' ? 76 : 66;
+    ctx.font = `800 ${titleSize}px ${font}`;
+    ctx.fillStyle = ink;
+    ctx.textBaseline = 'top';
+    const titleLines = wrapLines(ctx, shopName, W - pad * 2, 2);
+    titleLines.forEach(line => { ctx.fillText(line, pad, y); y += titleSize * 1.12; });
+
+    // Tagline
+    const tagline = String(c.tagline || (isService ? 'Book your appointment directly on WhatsApp' : 'Fresh stock & best prices every day')).trim();
+    const tagSize = fmt.key === 'banner' ? 26 : 31;
+    ctx.font = `500 ${tagSize}px ${font}`;
+    ctx.fillStyle = muted;
+    wrapLines(ctx, tagline, W - pad * 2, 2).forEach(line => { ctx.fillText(line, pad, y + 4); y += tagSize * 1.3; });
+    y += 18;
+
+    // Offer banner pill
+    if (c.offer && String(c.offer).trim()) {
+      const offerText = '🎉 ' + String(c.offer).trim();
+      const offerSize = fmt.key === 'banner' ? 24 : 28;
+      ctx.font = `700 ${offerSize}px ${font}`;
+      const oLines = wrapLines(ctx, offerText, W - pad * 2 - 48, 2);
+      const oh = Math.max(58, oLines.length * (offerSize * 1.35) + 26);
+      ctx.fillStyle = isBold ? '#ffffff' : theme.primary;
+      roundRectPath(ctx, pad, y, W - pad * 2, oh, 18);
+      ctx.fill();
+      ctx.fillStyle = isBold ? theme.primaryDark : '#ffffff';
+      ctx.textBaseline = 'middle';
+      oLines.forEach((ln, idx) => {
+        const ly = y + (oh / 2) + (idx - (oLines.length - 1) / 2) * (offerSize * 1.25);
+        ctx.fillText(ln, pad + 24, ly);
+      });
+      y += oh + 24;
+    }
+
+    // Reserve footer height
+    const footerH = fmt.key === 'banner' ? 112 : 168;
+    const availH = H - pad - footerH - y;
+    const photoSrc = Array.isArray(c.photos) && c.photos[0] ? c.photos[0] : '';
+    const photoImg = await loadImageSafe(photoSrc);
+    const items = (Array.isArray(c.items) ? c.items : []).filter(it => it && String(it.name || '').trim()).slice(0, fmt.key === 'banner' ? 4 : fmt.key === 'story' ? 6 : 4);
+
+    // Optional photo + items layout
+    const isBanner = fmt.key === 'banner';
+    const contentW = W - pad * 2;
+    let itemsX = pad, itemsW = contentW, itemsY = y;
+
+    if (photoImg && availH > 180) {
+      if (isBanner) {
+        const pw = Math.round(contentW * 0.36);
+        ctx.save();
+        roundRectPath(ctx, pad, y, pw, availH - 12, 22);
+        ctx.clip();
+        const scale = Math.max(pw / photoImg.width, (availH - 12) / photoImg.height);
+        ctx.drawImage(photoImg, pad + (pw - photoImg.width * scale) / 2, y + (availH - 12 - photoImg.height * scale) / 2, photoImg.width * scale, photoImg.height * scale);
+        ctx.restore();
+        itemsX = pad + pw + 24;
+        itemsW = contentW - pw - 24;
+      } else {
+        const ph = Math.min(fmt.key === 'story' ? 420 : 250, Math.round(availH * 0.44));
+        ctx.save();
+        roundRectPath(ctx, pad, y, contentW, ph, 24);
+        ctx.clip();
+        const scale = Math.max(contentW / photoImg.width, ph / photoImg.height);
+        ctx.drawImage(photoImg, pad + (contentW - photoImg.width * scale) / 2, y + (ph - photoImg.height * scale) / 2, photoImg.width * scale, photoImg.height * scale);
+        ctx.restore();
+        itemsY = y + ph + 24;
+      }
+    }
+
+    // Items / Services list
+    if (items.length && itemsY < H - footerH - pad - 40) {
+      const remH = Math.max(90, H - footerH - pad - itemsY);
+      const cols = isBanner || (items.length <= 2) ? 1 : 2;
+      const rows = Math.ceil(items.length / cols);
+      const gap = 16;
+      const cellW = (itemsW - gap * (cols - 1)) / cols;
+      const cellH = Math.min(isBanner ? 74 : 112, Math.max(58, (remH - gap * (rows - 1)) / rows));
+
+      items.forEach((it, idx) => {
+        const col = idx % cols;
+        const row = Math.floor(idx / cols);
+        const cx = itemsX + col * (cellW + gap);
+        const cy = itemsY + row * (cellH + gap);
+        if (cy + cellH > H - footerH - pad + 4) return;
+        ctx.fillStyle = cardBg;
+        ctx.strokeStyle = cardStroke;
+        ctx.lineWidth = 2;
+        roundRectPath(ctx, cx, cy, cellW, cellH, 16);
+        ctx.fill();
+        ctx.stroke();
+
+        const ico = String(it.icon || (isService ? '✂️' : '🛍️'));
+        ctx.font = `${isBanner ? 28 : 34}px ${font}`;
+        ctx.textBaseline = 'middle';
+        ctx.fillText(ico, cx + 18, cy + cellH / 2);
+
+        const priceStr = '₹' + Number(it.price || 0).toLocaleString('en-IN');
+        ctx.font = `800 ${isBanner ? 22 : 26}px ${font}`;
+        const pwText = ctx.measureText(priceStr).width;
+        ctx.fillStyle = isBold ? '#ffffff' : theme.primary;
+        ctx.fillText(priceStr, cx + cellW - pwText - 18, cy + cellH / 2);
+
+        ctx.font = `700 ${isBanner ? 21 : 25}px ${font}`;
+        ctx.fillStyle = ink;
+        const maxNameW = Math.max(40, cellW - 76 - pwText - 26);
+        let nm = String(it.name || '').trim();
+        while (nm.length > 3 && ctx.measureText(nm).width > maxNameW) nm = nm.slice(0, -1);
+        if (nm !== String(it.name || '').trim()) nm = nm.trim() + '…';
+        ctx.fillText(nm, cx + 66, cy + cellH / 2);
+      });
+    }
+
+    // Footer Contact Card
+    const fy = H - pad - footerH + (isBold ? 0 : -6);
+    ctx.fillStyle = isBold ? 'rgba(0,0,0,0.22)' : theme.soft;
+    roundRectPath(ctx, pad, fy, contentW, footerH, 22);
+    ctx.fill();
+
+    const phone = String(c.phone || '').trim();
+    const addr = String(c.address || '').trim();
+    const hours = String(c.hours || '').trim();
+    const upi = String(c.upiId || '').trim();
+
+    ctx.textBaseline = 'top';
+    let fyCur = fy + (isBanner ? 18 : 24);
+    ctx.font = `800 ${isBanner ? 26 : 32}px ${font}`;
+    ctx.fillStyle = isBold ? '#ffffff' : theme.primary;
+    const line1 = phone ? `📞 Call / WhatsApp: ${phone}` : (isService ? '✨ Book on WhatsApp today!' : '🛍️ Order on WhatsApp today!');
+    ctx.fillText(line1, pad + 24, fyCur);
+    fyCur += isBanner ? 36 : 44;
+
+    ctx.font = `500 ${isBanner ? 20 : 24}px ${font}`;
+    ctx.fillStyle = muted;
+    const line2Parts = [];
+    if (addr) line2Parts.push('📍 ' + addr);
+    if (hours) line2Parts.push('🕒 ' + hours);
+    const line2 = line2Parts.join('  ·  ') || 'Visit us today!';
+    ctx.fillText(wrapLines(ctx, line2, contentW - 48, 1)[0] || '', pad + 24, fyCur);
+    if (!isBanner && upi) {
+      fyCur += 36;
+      ctx.font = `600 22px ${font}`;
+      ctx.fillStyle = isBold ? '#ffffff' : '#0f172a';
+      ctx.fillText(`💳 UPI Accepted: ${upi}`, pad + 24, fyCur);
+    }
+
+    // Subtle brand watermark
+    const mark = 'Made with KAAMSETU';
+    ctx.font = `600 ${isBanner ? 16 : 18}px ${font}`;
+    ctx.fillStyle = isBold ? 'rgba(255,255,255,0.6)' : '#64748b';
+    const mw = ctx.measureText(mark).width;
+    ctx.fillText(mark, W - pad - mw - 20, fy + footerH - (isBanner ? 24 : 30));
+  }
+
+  const api = { THEMES, UI_STYLES, SELL_ICONS, SERV_ICONS, POSTER_FORMATS, POSTER_STYLES, defaultConfig, sampleConfig, generateAppHtml, renderPoster };
   root.KS_BUILDER = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof globalThis !== 'undefined' ? globalThis : window);

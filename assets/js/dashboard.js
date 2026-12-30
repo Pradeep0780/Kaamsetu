@@ -184,6 +184,9 @@
   };
   let BUILDER = KSB ? loadBuilder() : { shopName: user.shop || '', mode: 'sell', theme: 'emerald', uiStyle: 'modern', photos: [], items: [] };
   let builderPreviewMode = 'mobile'; // 'mobile' | 'desktop'
+  let builderPreviewTab = 'app';     // 'app' | 'poster'
+  let builderPosterFormat = 'square'; // 'square' | 'story' | 'banner'
+  let builderPosterStyle = 'bold';    // 'bold' | 'clean'
   let builderIconPick = null;        // currently selected icon for the "add item" form
   const persistBuilder = () => { try { localStorage.setItem(builderKey(), JSON.stringify(BUILDER)); } catch (e) {} };
 
@@ -1107,6 +1110,10 @@
   function refreshBuilderPreview() {
     const frame = $('#bld-preview-frame');
     if (frame && KSB) frame.srcdoc = KSB.generateAppHtml(BUILDER);
+    const canvas = $('#bld-poster-canvas');
+    if (canvas && KSB && typeof KSB.renderPoster === 'function') {
+      KSB.renderPoster(canvas, BUILDER, { format: builderPosterFormat, style: builderPosterStyle });
+    }
   }
 
   function renderBuilder() {
@@ -1218,22 +1225,48 @@
 
         <div class="bld-preview-col">
           <div class="card bld-preview-card">
-            <div class="card-head">
-              <h3>Live App Preview</h3>
-              <div class="bld-vp-toggle">
-                <button class="btn sm ${builderPreviewMode === 'mobile' ? '' : 'ghost'}" data-act="bld-vp" data-val="mobile" type="button">Phone</button>
-                <button class="btn sm ${builderPreviewMode === 'desktop' ? '' : 'ghost'}" data-act="bld-vp" data-val="desktop" type="button">Desktop</button>
+            <div class="bld-main-tabs" role="tablist">
+              <button class="btn sm ${builderPreviewTab === 'app' ? '' : 'ghost'}" data-act="bld-tab" data-val="app" type="button">Live App</button>
+              <button class="btn sm ${builderPreviewTab === 'poster' ? '' : 'ghost'}" data-act="bld-tab" data-val="poster" type="button">Shop Poster</button>
+            </div>
+            ${builderPreviewTab === 'poster' ? `
+              <div class="card-head" style="margin-top:12px">
+                <h3>Make your shop’s poster</h3>
               </div>
-            </div>
-            <div class="bld-frame-wrap ${builderPreviewMode}">
-              <iframe id="bld-preview-frame" title="Live shop app preview" sandbox="allow-scripts allow-popups"></iframe>
-            </div>
-            <div class="bld-export-bar">
-              <button class="btn" data-act="bld-download" type="button">Download index.html</button>
-              <button class="btn ghost" data-act="bld-copy-html" type="button">Copy HTML</button>
-              <button class="btn ghost" data-act="bld-open-tab" type="button">Open full screen</button>
-            </div>
-            <p class="small muted" style="margin:10px 0 0">Ready to deploy: drop <code>index.html</code> onto Vercel, Netlify Drop, or GitHub Pages. Includes your photos, ${isService ? 'services' : 'products'}, colors &amp; WhatsApp ${isService ? 'booking' : 'ordering'}.</p>
+              <div class="bld-poster-opts">
+                <div class="bld-vp-toggle">
+                  ${(KSB.POSTER_FORMATS || []).map(f => `<button class="btn sm ${builderPosterFormat === f.key ? '' : 'ghost'}" data-act="bld-poster-fmt" data-val="${f.key}" type="button">${f.name}</button>`).join('')}
+                </div>
+                <div class="bld-vp-toggle">
+                  ${(KSB.POSTER_STYLES || []).map(s => `<button class="btn sm ${builderPosterStyle === s.key ? '' : 'ghost'}" data-act="bld-poster-style" data-val="${s.key}" type="button">${s.name}</button>`).join('')}
+                </div>
+              </div>
+              <div class="bld-poster-wrap">
+                <canvas id="bld-poster-canvas" aria-label="Generated shop poster preview"></canvas>
+              </div>
+              <div class="bld-export-bar">
+                <button class="btn" data-act="bld-poster-dl" type="button">Download Poster (PNG)</button>
+                <button class="btn ghost" data-act="bld-poster-share" type="button">Share Poster</button>
+              </div>
+              <p class="small muted" style="margin:10px 0 0">Updates automatically from your shop name, photo, offer banner, ${isService ? 'services' : 'products'}, phone &amp; selected color theme.</p>
+            ` : `
+              <div class="card-head" style="margin-top:12px">
+                <h3>Live App Preview</h3>
+                <div class="bld-vp-toggle">
+                  <button class="btn sm ${builderPreviewMode === 'mobile' ? '' : 'ghost'}" data-act="bld-vp" data-val="mobile" type="button">Phone</button>
+                  <button class="btn sm ${builderPreviewMode === 'desktop' ? '' : 'ghost'}" data-act="bld-vp" data-val="desktop" type="button">Desktop</button>
+                </div>
+              </div>
+              <div class="bld-frame-wrap ${builderPreviewMode}">
+                <iframe id="bld-preview-frame" title="Live shop app preview" sandbox="allow-scripts allow-popups"></iframe>
+              </div>
+              <div class="bld-export-bar">
+                <button class="btn" data-act="bld-download" type="button">Download index.html</button>
+                <button class="btn ghost" data-act="bld-copy-html" type="button">Copy HTML</button>
+                <button class="btn ghost" data-act="bld-open-tab" type="button">Open full screen</button>
+              </div>
+              <p class="small muted" style="margin:10px 0 0">Ready to deploy: drop <code>index.html</code> onto Vercel, Netlify Drop, or GitHub Pages. Includes your photos, ${isService ? 'services' : 'products'}, colors &amp; WhatsApp ${isService ? 'booking' : 'ordering'}.</p>
+            `}
           </div>
         </div>
       </div>`;
@@ -1789,6 +1822,45 @@
       const url = URL.createObjectURL(blob);
       window.open(url, '_blank', 'noopener');
       setTimeout(() => URL.revokeObjectURL(url), 10000);
+    }
+    else if (act === 'bld-tab') {
+      builderPreviewTab = el.dataset.val === 'poster' ? 'poster' : 'app';
+      route({ keepScroll: true });
+    }
+    else if (act === 'bld-poster-fmt') {
+      builderPosterFormat = el.dataset.val || 'square';
+      route({ keepScroll: true });
+    }
+    else if (act === 'bld-poster-style') {
+      builderPosterStyle = el.dataset.val === 'clean' ? 'clean' : 'bold';
+      route({ keepScroll: true });
+    }
+    else if (act === 'bld-poster-dl') {
+      const canvas = $('#bld-poster-canvas');
+      if (!canvas) return;
+      const slug = String(BUILDER.shopName || 'my-shop').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'my-shop';
+      const url = canvas.toDataURL('image/png');
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${slug}-poster-${builderPosterFormat}.png`;
+      a.click();
+      toast('Poster PNG downloaded ✓');
+    }
+    else if (act === 'bld-poster-share') {
+      const canvas = $('#bld-poster-canvas');
+      if (!canvas) return;
+      const slug = String(BUILDER.shopName || 'my-shop').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'my-shop';
+      try {
+        const blob = await new Promise(res => canvas.toBlob(res, 'image/png'));
+        const file = blob && new File([blob], `${slug}-poster.png`, { type: 'image/png' });
+        if (file && navigator.canShare && navigator.canShare({ files: [file] })) {
+          await navigator.share({ title: BUILDER.shopName || 'My Shop', files: [file] });
+        } else {
+          toast('Tap Download Poster (PNG) to share on WhatsApp.');
+        }
+      } catch (err) {
+        if (err && err.name !== 'AbortError') toast('Tap Download Poster (PNG) to share on WhatsApp.');
+      }
     }
     else if (act === 'open-scanner') {
       const nextTarget = el.dataset.target || 'stock';
