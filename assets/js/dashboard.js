@@ -214,9 +214,36 @@
       if (Array.isArray(rows)) ADMIN_SHOPS = rows;
     } catch (err) { /* ignore if RPC unavailable */ }
   }
+  const notifReadKey = () => 'kaamsetu:notif-read:' + user.id;
+  const loadReadNotifIds = () => { try { return new Set(JSON.parse(localStorage.getItem(notifReadKey())) || []); } catch (e) { return new Set(); } };
+  const saveReadNotifIds = () => { try { localStorage.setItem(notifReadKey(), JSON.stringify(Array.from(readNotifIds))); } catch (e) {} };
+  let NOTIFICATIONS = [];
+  let readNotifIds = loadReadNotifIds();
+  let msgTargetId = ''; // '' = broadcast to all shopkeepers
+  let notifSending = false;
+  const unreadNotifCount = () => isAdmin ? 0 : NOTIFICATIONS.filter(n => !readNotifIds.has(n.id)).length;
+  function updateNotifBadge() {
+    const bell = $('#notif-bell');
+    const badge = $('#notif-badge');
+    if (!bell || !badge) return;
+    if (isAdmin) { bell.classList.add('hidden'); return; }
+    bell.classList.remove('hidden');
+    const count = unreadNotifCount();
+    badge.textContent = count > 99 ? '99+' : String(count);
+    badge.classList.toggle('hidden', count === 0);
+  }
+  async function refreshNotifications() {
+    if (!cloud || typeof Remote.loadNotifications !== 'function') return;
+    try {
+      const rows = await Remote.loadNotifications();
+      if (Array.isArray(rows)) NOTIFICATIONS = rows;
+      updateNotifBadge();
+    } catch (err) { /* ignore if table unavailable */ }
+  }
   if (cloud) {
     await refreshCustomRequests();
     if (isAdmin) await refreshAdminShops();
+    await refreshNotifications();
   }
 
   const SCAN_TARGETS = [
@@ -1591,6 +1618,7 @@
             <th class="num">Stock</th>
             <th class="num">Credit</th>
             <th class="num">Requests</th>
+            <th class="num">Action</th>
           </tr></thead>
           <tbody>${shops.map(s => {
             const netProfit = (s.salesRevenue - s.salesCost) - s.expensesTotal;
@@ -1624,9 +1652,117 @@
                 <div><b>${s.requestsTotal}</b></div>
                 ${s.requestsTotal ? `<div class="small muted">${s.requestsPending} pend · ${s.requestsDone} done</div>` : ''}
               </td>
+              <td class="num actions-cell">
+                ${s.userId ? `<button class="btn ghost sm" data-act="admin-msg-shop" data-id="${esc(s.userId)}" type="button">Message</button>` : '—'}
+              </td>
             </tr>`;
           }).join('')}</tbody>
         </table></div>` : `<div class="empty">${allShops.length ? 'No matching shopkeepers found.' : 'No registered shopkeepers yet.'}</div>`}
+      </div>`;
+  }
+
+  /* ---------- ADMIN MESSAGES (One-way notifications to shopkeepers) ---------- */
+  function renderAdminMessages() {
+    if (!isAdmin) return renderOverview();
+    const shops = getMergedAdminShops().filter(s => s.userId);
+    const toneLabel = t => t === 'good' ? 'Good / Offer' : t === 'warn' ? 'Important' : 'Info';
+    const toneBadge = t => t === 'good' ? 'b-good' : t === 'warn' ? 'b-warn' : 'b-info';
+    return `
+      ${pageHead('Messages', 'Send one-way notifications to shopkeepers — they can only read them in Notifications', `
+        <div class="head-actions">
+          <button class="btn ghost sm" data-act="admin-refresh" type="button">↻ Refresh</button>
+        </div>`)}
+      <div class="grid-side">
+        <div class="card">
+          <h3>Send notification</h3>
+          <form data-form="admin-send-notif">
+            <div class="field">
+              <label for="notif-recipient">Send to</label>
+              <select id="notif-recipient" name="recipientId">
+                <option value=""${!msgTargetId ? ' selected' : ''}>All shopkeepers (Broadcast)</option>
+                ${shops.map(s => `<option value="${esc(s.userId)}"${msgTargetId === s.userId ? ' selected' : ''}>${esc(s.shopName)} · ${esc(s.ownerName || s.email)} (${esc(s.email)})</option>`).join('')}
+              </select>
+            </div>
+            <div class="field">
+              <label for="notif-tone">Type</label>
+              <select id="notif-tone" name="tone">
+                <option value="info">Info / Announcement</option>
+                <option value="good">Good News / Offer / Ready</option>
+                <option value="warn">Important / Alert</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="notif-title">Title *</label>
+              <input id="notif-title" name="title" required maxlength="120" placeholder="e.g. Your website is live!">
+            </div>
+            <div class="field">
+              <label for="notif-body">Message *</label>
+              <textarea id="notif-body" name="body" required rows="5" maxlength="1500" placeholder="Write the message shopkeepers will see in their Notifications…"></textarea>
+            </div>
+            <button class="btn full" type="submit" ${notifSending ? 'disabled' : ''}>${notifSending ? 'Sending…' : 'Send notification'}</button>
+            <p class="small muted" style="margin:8px 0 0;text-align:center">One-way only: shopkeepers cannot reply or send messages back.</p>
+          </form>
+        </div>
+        <div class="card">
+          <div class="card-head">
+            <h3>Sent notifications</h3>
+            <span class="small muted">${NOTIFICATIONS.length} total</span>
+          </div>
+          ${NOTIFICATIONS.length ? `<div class="table-wrap"><table>
+            <thead><tr>
+              <th>Recipient</th>
+              <th>Title &amp; Message</th>
+              <th>Type</th>
+              <th>Sent</th>
+              <th class="num">Action</th>
+            </tr></thead>
+            <tbody>${NOTIFICATIONS.map(n => `<tr>
+              <td><b>${n.recipientId ? esc(n.recipientEmail || 'Shopkeeper') : 'All shopkeepers'}</b></td>
+              <td style="max-width:340px">
+                <div><b>${esc(n.title)}</b></div>
+                <div class="small muted" style="white-space:pre-line">${esc(n.body)}</div>
+              </td>
+              <td><span class="badge ${toneBadge(n.tone)}">${esc(toneLabel(n.tone))}</span></td>
+              <td class="small muted">${esc(admDateTime(n.createdAt))}</td>
+              <td class="num actions-cell">
+                <button class="btn ghost sm" data-act="admin-del-notif" data-id="${esc(n.id)}" type="button">Delete</button>
+              </td>
+            </tr>`).join('')}</tbody>
+          </table></div>` : '<div class="empty">No notifications sent yet. Use the form on the left to message a shopkeeper or broadcast to everyone.</div>'}
+        </div>
+      </div>`;
+  }
+
+  /* ---------- SHOPKEEPER NOTIFICATIONS (Read-only — cannot reply) ---------- */
+  function renderNotifications() {
+    if (isAdmin) return renderAdminMessages();
+    const unread = unreadNotifCount();
+    const toneBadge = t => t === 'good' ? 'b-good' : t === 'warn' ? 'b-warn' : 'b-info';
+    const toneLabel = t => t === 'good' ? 'Update' : t === 'warn' ? 'Important' : 'Notice';
+    return `
+      ${pageHead('Notifications', 'Messages and announcements from Kaamsetu', `
+        <div class="head-actions">
+          ${unread ? `<button class="btn sm" data-act="notif-mark-all" type="button">Mark all read (${unread})</button>` : ''}
+          <button class="btn ghost sm" data-act="notif-refresh" type="button">↻ Refresh</button>
+        </div>`)}
+      <div class="card">
+        <div class="card-head">
+          <h3>Inbox</h3>
+          <span class="small muted">${NOTIFICATIONS.length} message${NOTIFICATIONS.length === 1 ? '' : 's'}${unread ? ` · ${unread} unread` : ''}</span>
+        </div>
+        ${NOTIFICATIONS.length ? `<div class="notif-list">
+          ${NOTIFICATIONS.map(n => {
+            const isUnread = !readNotifIds.has(n.id);
+            const cls = `notif-card tone-${n.tone === 'good' ? 'good' : n.tone === 'warn' ? 'warn' : 'info'}${isUnread ? ' unread' : ''}`;
+            return `<article class="${cls}">
+              <div class="notif-head">
+                <h4 class="notif-title">${isUnread ? '<span class="notif-dot" aria-label="Unread"></span>' : ''}${esc(n.title)} <span class="badge ${toneBadge(n.tone)}">${esc(toneLabel(n.tone))}</span></h4>
+                <span class="small muted">${esc(admDateTime(n.createdAt))}</span>
+              </div>
+              <p class="notif-body">${esc(n.body)}</p>
+            </article>`;
+          }).join('')}
+        </div>` : '<div class="empty">No notifications right now. Messages from Kaamsetu will appear here.</div>'}
       </div>`;
   }
 
@@ -2166,8 +2302,51 @@
     }
     else if (act === 'admin-refresh') {
       if (!isAdmin) return;
-      await Promise.all([refreshCustomRequests(), refreshAdminShops()]);
+      await Promise.all([refreshCustomRequests(), refreshAdminShops(), refreshNotifications()]);
       toast('Data refreshed ✓');
+      route({ keepScroll: true });
+    }
+    else if (act === 'admin-msg-shop') {
+      if (!isAdmin) return;
+      msgTargetId = el.dataset.id || '';
+      if ((location.hash || '').slice(1) === 'admin-messages') route();
+      else location.hash = 'admin-messages';
+    }
+    else if (act === 'admin-del-notif') {
+      if (!isAdmin) return;
+      const id = el.dataset.id;
+      if (!confirm('Delete this notification?')) return;
+      try {
+        if (cloud && typeof Remote.deleteNotification === 'function') {
+          await Remote.deleteNotification(id);
+        }
+        NOTIFICATIONS = NOTIFICATIONS.filter(n => n.id !== id);
+        toast('Notification deleted');
+        route({ keepScroll: true });
+      } catch (err) {
+        toast('Could not delete: ' + (err.message || 'check connection'));
+      }
+    }
+    else if (act === 'open-notifications') {
+      if (isAdmin) return;
+      if ((location.hash || '').slice(1) === 'notifications') {
+        await refreshNotifications();
+        route();
+      } else {
+        location.hash = 'notifications';
+      }
+    }
+    else if (act === 'notif-mark-all') {
+      if (isAdmin) return;
+      NOTIFICATIONS.forEach(n => readNotifIds.add(n.id));
+      saveReadNotifIds();
+      updateNotifBadge();
+      toast('All marked as read ✓');
+      route({ keepScroll: true });
+    }
+    else if (act === 'notif-refresh') {
+      await refreshNotifications();
+      toast('Notifications updated ✓');
       route({ keepScroll: true });
     }
     else if (act === 'csv-admin-requests') {
@@ -2759,6 +2938,40 @@
         route({ keepScroll: true });
       } catch (err) {
         toast('Update failed: ' + (err.message || 'check connection'));
+      }
+    }
+    else if (kind === 'admin-send-notif') {
+      if (!isAdmin || notifSending) return;
+      const recipientId = String(f.recipientId || '').trim() || null;
+      const title = String(f.title || '').trim();
+      const body = String(f.body || '').trim();
+      const tone = (f.tone === 'good' || f.tone === 'warn') ? f.tone : 'info';
+      if (!title || !body) return toast('Enter both a title and a message.');
+      const targetShop = recipientId ? getMergedAdminShops().find(s => s.userId === recipientId) : null;
+      const entry = {
+        id: uid(),
+        recipientId,
+        recipientEmail: targetShop ? (targetShop.email || targetShop.shopName || '') : 'All shopkeepers',
+        title,
+        body,
+        tone,
+        senderEmail: user.email || ADMIN_EMAIL,
+        createdAt: new Date().toISOString()
+      };
+      notifSending = true;
+      route({ keepScroll: true });
+      try {
+        if (cloud && typeof Remote.sendNotification === 'function') {
+          await Remote.sendNotification(entry);
+        }
+        NOTIFICATIONS.unshift(entry);
+        msgTargetId = '';
+        toast(recipientId ? 'Notification sent ✓' : 'Broadcast sent to all shopkeepers ✓');
+      } catch (err) {
+        toast('Failed to send: ' + (err.message || 'check connection'));
+      } finally {
+        notifSending = false;
+        route({ keepScroll: true });
       }
     }
     else if (kind === 'profile') {

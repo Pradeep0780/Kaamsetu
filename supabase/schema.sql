@@ -321,3 +321,51 @@ $$;
 revoke all on function public.admin_get_shops_overview() from public, anon;
 grant execute on function public.admin_get_shops_overview() to authenticated;
 
+-- ---------- notifications (One-way Admin -> Shopkeeper messages) ----------
+-- Shopkeepers can ONLY SELECT broadcasts (recipient_id IS NULL) and messages addressed to them.
+-- They cannot insert, reply, edit, or delete. Only pradeepkumarkumar0780@gmail.com can send/manage.
+create table if not exists public.notifications (
+  id              text primary key,
+  recipient_id    uuid references auth.users(id) on delete cascade,
+  recipient_email text not null default '',
+  title           text not null,
+  body            text not null,
+  tone            text not null default 'info' check (tone in ('info', 'good', 'warn')),
+  sender_email    text not null default 'pradeepkumarkumar0780@gmail.com',
+  created_at      timestamptz not null default now()
+);
+
+create index if not exists notifications_created_at on public.notifications (created_at desc);
+create index if not exists notifications_recipient on public.notifications (recipient_id, created_at desc);
+
+alter table public.notifications enable row level security;
+
+drop policy if exists notifications_select_own_or_admin on public.notifications;
+create policy notifications_select_own_or_admin on public.notifications
+  for select using (
+    recipient_id is null
+    or recipient_id = auth.uid()
+    or lower(coalesce(auth.jwt() ->> 'email', '')) = 'pradeepkumarkumar0780@gmail.com'
+  );
+
+drop policy if exists notifications_insert_admin on public.notifications;
+create policy notifications_insert_admin on public.notifications
+  for insert with check (
+    lower(coalesce(auth.jwt() ->> 'email', '')) = 'pradeepkumarkumar0780@gmail.com'
+  );
+
+drop policy if exists notifications_update_admin on public.notifications;
+create policy notifications_update_admin on public.notifications
+  for update using (
+    lower(coalesce(auth.jwt() ->> 'email', '')) = 'pradeepkumarkumar0780@gmail.com'
+  ) with check (
+    lower(coalesce(auth.jwt() ->> 'email', '')) = 'pradeepkumarkumar0780@gmail.com'
+  );
+
+drop policy if exists notifications_delete_admin on public.notifications;
+create policy notifications_delete_admin on public.notifications
+  for delete using (
+    lower(coalesce(auth.jwt() ->> 'email', '')) = 'pradeepkumarkumar0780@gmail.com'
+  );
+
+

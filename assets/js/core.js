@@ -241,7 +241,7 @@
     // True when the error smells like "table does not exist yet" — stays browser-local.
     isMissingTable(err) {
       const msg = String((err && (err.message || err.code || err)) || '');
-      return /42P01|does not exist|relation .* (bills|stock|custom_requests)/i.test(msg);
+      return /42P01|does not exist|relation .* (bills|stock|custom_requests|notifications)/i.test(msg);
     },
     async loadStock() {
       const { data, error } = await sb().from('stock').select('*').order('name', { ascending: true });
@@ -343,6 +343,37 @@
         requestsPending: num(r.requests_pending),
         requestsDone: num(r.requests_done)
       }));
+    },
+    async loadNotifications() {
+      const { data, error } = await sb().from('notifications').select('*').order('created_at', { ascending: false });
+      if (error) throw error;
+      return (data || []).map(r => ({
+        id: r.id,
+        recipientId: r.recipient_id || null,
+        recipientEmail: r.recipient_email || '',
+        title: r.title || '',
+        body: r.body || '',
+        tone: r.tone || 'info',
+        senderEmail: r.sender_email || '',
+        createdAt: r.created_at || ''
+      }));
+    },
+    async sendNotification(row) {
+      const payload = {
+        id: row.id,
+        recipient_id: row.recipientId || null,
+        recipient_email: row.recipientEmail || '',
+        title: row.title || '',
+        body: row.body || '',
+        tone: row.tone || 'info',
+        sender_email: row.senderEmail || 'pradeepkumarkumar0780@gmail.com'
+      };
+      const { error } = await sb().from('notifications').insert(payload);
+      if (error) throw error;
+    },
+    async deleteNotification(id) {
+      const { error } = await sb().from('notifications').delete().eq('id', id);
+      if (error) throw error;
     },
     async push(prev, next) {
       const c = sb();

@@ -978,6 +978,35 @@ footer{background:#fff}
   .scan-save-bar .btn{width:100%;justify-content:center}
 }
 
+/* One-way Notifications (Admin -> Shopkeepers) */
+.topbar{display:flex;align-items:flex-end;justify-content:space-between;gap:12px}
+.notif-bell{
+  position:relative;width:42px;height:42px;flex:0 0 42px;
+  border-radius:12px;border:1px solid var(--line);background:#fff;color:var(--ink);
+  display:grid;place-items:center;cursor:pointer;
+  box-shadow:0 2px 8px rgba(15,23,42,.05);
+  transition:border-color .16s ease,background .16s ease,transform .12s ease;
+}
+.notif-bell:hover{border-color:#059669;background:#ecfdf5;color:#059669;transform:translateY(-1px)}
+.notif-badge{
+  position:absolute;top:-5px;right:-5px;min-width:19px;height:19px;padding:0 5px;
+  border-radius:999px;background:#dc2626;color:#fff;
+  font-size:11px;font-weight:800;line-height:19px;text-align:center;
+  box-shadow:0 2px 6px rgba(220,38,38,.4);
+}
+.notif-list{display:flex;flex-direction:column;gap:12px}
+.notif-card{
+  border:1px solid var(--line);border-left:4px solid #2563eb;
+  border-radius:14px;padding:14px 16px;background:#fff;
+}
+.notif-card.tone-good{border-left-color:#059669;background:#f0fdf4}
+.notif-card.tone-warn{border-left-color:#d97706;background:#fffbeb}
+.notif-card.unread{box-shadow:0 0 0 2px rgba(37,99,235,.12)}
+.notif-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:6px}
+.notif-title{margin:0;font-size:16px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.notif-dot{width:8px;height:8px;border-radius:999px;background:#2563eb;display:inline-block}
+.notif-body{margin:0;font-size:14px;line-height:1.55;color:var(--ink-2);white-space:pre-wrap;word-break:break-word}
+
 @media (prefers-reduced-motion:reduce){
   #view,.ledger,.metric,.kpi,.btn,.modal,.sidebar,.scan-spinner{animation:none!important;transition:none!important}
 }
