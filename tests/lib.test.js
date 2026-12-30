@@ -308,3 +308,27 @@ test('WhatsApp message helpers format English and Hindi cleanly', () => {
   assert.match(billMsg, /₹200/);
 });
 
+/* ---------- buildParties ---------- */
+test('buildParties aggregates customers and suppliers from loans and bills', () => {
+  const loans = [
+    { kind: 'lend', party: 'Mohan Kirana', amount: 5000, due: '2026-01-01', repayments: [{ amount: 2000 }] },
+    { kind: 'borrow', party: 'Parle Agro', amount: 10000, due: '2026-04-01', repayments: [] }
+  ];
+  const bills = [
+    { customer: { name: 'mohan kirana', phone: '9876543210' }, total: 1200 },
+    { customer: { name: 'Walk-in' }, total: 300 }
+  ];
+  const parties = L.buildParties(loans, bills, '2026-03-01');
+  assert.equal(parties.length, 2);
+  const mohan = parties.find(p => p.name.toLowerCase() === 'mohan kirana');
+  assert.ok(mohan);
+  assert.equal(mohan.role, 'customer');
+  assert.equal(mohan.receivable, 3000);
+  assert.equal(mohan.billed, 1200);
+  assert.equal(mohan.phone, '9876543210');
+  assert.equal(mohan.overdue, true);
+  const parle = parties.find(p => p.name === 'Parle Agro');
+  assert.equal(parle.role, 'supplier');
+  assert.equal(parle.payable, 10000);
+});
+

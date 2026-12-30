@@ -729,6 +729,24 @@ footer{background:#fff}
 .bottomnav .side-link{border-radius:10px}
 .bottomnav .side-link.active{background:var(--saffron-2);color:#fff}
 
+/* ---------- Stock, Parties, Reports & Mobile 'More' Drawer ---------- */
+.qty-stepper{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.qty-stepper .btn.sm{width:28px;height:28px;min-height:28px;padding:0;font-size:15px;line-height:1;border-radius:7px}
+.qty-stepper b{min-width:22px;text-align:center;font-variant-numeric:tabular-nums}
+.party-tabs{display:flex;gap:6px;flex-wrap:wrap}
+
+@media (max-width:860px){
+  /* Allow the full slide-in drawer to open on phones when tapping 'More' */
+  .sidebar{display:flex!important}
+  .scrim.show{display:block!important}
+  .bottomnav{grid-template-columns:repeat(6,1fr)!important}
+}
+
+@media print{
+  .report-sheet,.report-sheet *{visibility:visible}
+  .report-sheet{position:static;display:grid;grid-template-columns:1fr 1fr;gap:14px}
+}
+
 /* Scrollbar polish on desktop */
 @media (min-width:861px){
   ::-webkit-scrollbar{width:9px;height:9px}

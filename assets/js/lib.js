@@ -400,11 +400,57 @@
     return `*${s}*\nBill No: ${b.number || ''}\nDate: ${b.date || ''}\n${lines}\n${b.discount ? `Discount: −${money(b.discount)}\n` : ''}${b.gst ? `GST (${b.gstPct}%): ${money(b.gst)}\n` : ''}*Total: ${money(b.total)}*\nThank you for your business!`;
   }
 
+  // Aggregate unique customers & suppliers from loans and bills for the Parties view.
+  function buildParties(loans, bills, todayStr) {
+    const map = {};
+    const ensure = (rawName, role) => {
+      const name = String(rawName || '').trim();
+      if (!name) return null;
+      const key = name.toLowerCase();
+      if (!map[key]) {
+        map[key] = {
+          name, role, phone: '', billed: 0, billCount: 0,
+          lent: 0, borrowed: 0, repaidIn: 0, repaidOut: 0,
+          receivable: 0, payable: 0, overdue: false
+        };
+      }
+      if (role && map[key].role !== role) map[key].role = 'both';
+      return map[key];
+    };
+    const t = String(todayStr || '');
+    (loans || []).forEach(l => {
+      if (!l) return;
+      const role = l.kind === 'borrow' ? 'supplier' : 'customer';
+      const p = ensure(l.party, role);
+      if (!p) return;
+      const amt = Number(l.amount) || 0;
+      const rep = sum(l.repayments || [], 'amount');
+      const out = Math.max(0, amt - rep);
+      if (role === 'customer') {
+        p.lent += amt; p.repaidIn += rep; p.receivable += out;
+        if (out > 0 && l.due && t && l.due < t) p.overdue = true;
+      } else {
+        p.borrowed += amt; p.repaidOut += rep; p.payable += out;
+      }
+    });
+    (bills || []).forEach(b => {
+      if (!b || !b.customer) return;
+      const cname = String(b.customer.name || '').trim();
+      if (!cname || cname.toLowerCase() === 'walk-in' || cname.toLowerCase() === 'walk-in customer') return;
+      const p = ensure(cname, 'customer');
+      if (!p) return;
+      if (!p.phone && b.customer.phone) p.phone = String(b.customer.phone).trim();
+      p.billed += Number(b.total) || 0;
+      p.billCount += 1;
+    });
+    return Object.values(map).sort((a, b) => (b.receivable + b.payable + b.billed) - (a.receivable + a.payable + a.billed));
+  }
+
   return {
     esc, money, sum, loanOut, inM, shiftMonth, monthName, shortMonth, groupBy,
     computeStats, change, diffById, sha256, locale, billTotals, nextBillNumber,
     billTotalsWithGst, loanSummary, topItems, buildInsights, dailyTrend,
     filterRows, csvCell, csvExport, validateBackup, mergeBackup,
-    whatsappReminderText, whatsappBillText
+    whatsappReminderText, whatsappBillText, buildParties
   };
 });

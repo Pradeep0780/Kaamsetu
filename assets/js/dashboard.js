@@ -80,7 +80,7 @@
   const view = $('#view');
   const T = today();
 
-  const TITLES = { overview: 'Overview', profit: 'Profit', loss: 'Loss', investment: 'Investment', lend: 'Lend', bill: 'Bill', settings: 'Settings' };
+  const TITLES = { overview: 'Overview', profit: 'Profit', loss: 'Loss', investment: 'Investment', lend: 'Lend', bill: 'Bill', stock: 'Stock', parties: 'Parties', reports: 'Reports', settings: 'Settings' };
   const COLORS = { profit: '#059669', loss: '#dc2626', investment: '#2563eb', lend: '#d97706' };
   const LABELS = { profit: 'Profit', loss: 'Loss', investment: 'Investment', lend: 'Lend' };
 
@@ -89,8 +89,31 @@
     sum, loanOut, inM, shiftMonth, monthName, shortMonth, groupBy, change,
     computeStats, billTotals, billTotalsWithGst, nextBillNumber, loanSummary,
     topItems, buildInsights, dailyTrend, filterRows, csvExport, validateBackup,
-    mergeBackup, whatsappReminderText, whatsappBillText
+    mergeBackup, whatsappReminderText, whatsappBillText, buildParties
   } = KS.lib;
+
+  /* ---------- stock / inventory (browser-local, safe without schema changes) ---------- */
+  const stockKey = () => 'kaamsetu:stock:' + user.id;
+  const loadStock = () => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(stockKey()));
+      if (Array.isArray(saved)) return saved;
+    } catch (e) { /* private mode */ }
+    if (user.provider === 'guest') {
+      const seed = [
+        { id: uid(), name: 'Atta 10kg', category: 'Grains', qty: 18, unit: 'pack', buyPrice: 360, sellPrice: 420, minQty: 5 },
+        { id: uid(), name: 'Sugar 5kg', category: 'Groceries', qty: 4, unit: 'pack', buyPrice: 205, sellPrice: 240, minQty: 6 },
+        { id: uid(), name: 'Cooking Oil 1L', category: 'Groceries', qty: 24, unit: 'btl', buyPrice: 128, sellPrice: 155, minQty: 8 },
+        { id: uid(), name: 'Milk 1L', category: 'Dairy', qty: 0, unit: 'pack', buyPrice: 52, sellPrice: 60, minQty: 10 },
+        { id: uid(), name: 'Tea Powder 500g', category: 'Beverages', qty: 9, unit: 'pack', buyPrice: 185, sellPrice: 230, minQty: 4 }
+      ];
+      try { localStorage.setItem(stockKey(), JSON.stringify(seed)); } catch (e) {}
+      return seed;
+    }
+    return [];
+  };
+  let STOCK = loadStock();
+  const persistStock = () => { try { localStorage.setItem(stockKey(), JSON.stringify(STOCK)); } catch (e) {} };
   const lastSix = () => [5, 4, 3, 2, 1, 0].map(i => shiftMonth(period, -i));
   const stats = k => computeStats(D, k);
   const currentLang = () => { try { return localStorage.getItem('ks:lang') || 'en'; } catch (e) { return 'en'; } };
@@ -102,10 +125,13 @@
   };
 
   /* ---------- per-page UI state ---------- */
-  const searchQuery = { profit: '', loss: '', investment: '', lend: '', bill: '' };
+  const searchQuery = { profit: '', loss: '', investment: '', lend: '', bill: '', stock: '', parties: '' };
   const catFilter = { loss: '', investment: '' };
   const expandedLoans = new Set();
-  let editing = null;       // { kind: 'sale'|'expense'|'inv'|'loan', id }
+  let stockLowOnly = false;
+  let partyFilter = 'all';   // 'all' | 'customer' | 'supplier'
+  let reportMode = 'month';  // 'month' | 'all'
+  let editing = null;       // { kind: 'sale'|'expense'|'inv'|'loan'|'stock', id }
   let viewingBill = null;   // id of the saved bill shown as a printable sheet (null = form)
 
   const monthPicker = () => `<div class="head-actions month-nav">
@@ -740,6 +766,224 @@
       <p class="small muted" style="margin-top:18px">Legal: <a href="privacy.html" target="_blank" rel="noopener" style="text-decoration:underline">Privacy Policy</a> · <a href="terms.html" target="_blank" rel="noopener" style="text-decoration:underline">Terms of Service</a></p>`;
   }
 
+  /* ---------- STOCK / INVENTORY ---------- */
+  function renderStock() {
+    const totalItems = STOCK.length;
+    const stockValue = STOCK.reduce((s, x) => s + (Number(x.qty) || 0) * (Number(x.buyPrice) || 0), 0);
+    const potentialSales = STOCK.reduce((s, x) => s + (Number(x.qty) || 0) * (Number(x.sellPrice) || 0), 0);
+    const lowCount = STOCK.filter(x => (Number(x.qty) || 0) <= (Number(x.minQty) || 0)).length;
+    const sorted = STOCK.slice().sort((a, b) => ((Number(a.qty) || 0) - (Number(a.minQty) || 0)) - ((Number(b.qty) || 0) - (Number(b.minQty) || 0)));
+    const filtered = filterRows(sorted, searchQuery.stock, ['name', 'category', 'unit'])
+      .filter(x => !stockLowOnly || (Number(x.qty) || 0) <= (Number(x.minQty) || 0));
+    const badge = x => {
+      const q = Number(x.qty) || 0, min = Number(x.minQty) || 0;
+      if (q <= 0) return '<span class="badge b-bad">Out of stock</span>';
+      if (q <= min) return '<span class="badge b-warn">Low stock</span>';
+      return '<span class="badge b-good">In stock</span>';
+    };
+    return `
+      ${pageHead('Stock', 'Track shop inventory, buy/sell prices, and low-stock alerts', '')}
+      <div class="kpis kpis-4">
+        ${kpi('Total items', totalItems, `${STOCK.reduce((s, x) => s + (Number(x.qty) || 0), 0)} units on shelf`, '', 'k-blue')}
+        ${kpi('Stock value', money(stockValue), 'At purchase cost', '', 'k-teal')}
+        ${kpi('Est. profit', money(Math.max(0, potentialSales - stockValue)), `Retail value ${money(potentialSales)}`, 'good', 'k-green')}
+        ${kpi('Low stock', lowCount, 'Items at or below alert level', lowCount ? 'bad' : 'good', 'k-red')}
+      </div>
+      <div class="grid-side">
+        <div class="card">
+          <h3>Add stock item</h3>
+          <form data-form="stock">
+            <div class="field"><label for="st-name">Item name</label><input id="st-name" name="name" required placeholder="e.g. Basmati Rice 5kg" data-mic="text"></div>
+            <div class="grid2">
+              <div class="field"><label for="st-cat">Category</label><input id="st-cat" name="category" placeholder="Groceries, Dairy…" data-mic="text"></div>
+              <div class="field"><label for="st-unit">Unit</label>
+                <select id="st-unit" name="unit"><option value="pcs">pcs</option><option value="pack">pack</option><option value="kg">kg</option><option value="L">L</option><option value="btl">btl</option><option value="box">box</option></select>
+              </div>
+            </div>
+            <div class="grid2">
+              <div class="field"><label for="st-qty">Opening qty</label><input id="st-qty" name="qty" type="number" min="0" step="1" required value="1" data-mic="number"></div>
+              <div class="field"><label for="st-min">Low-stock alert</label><input id="st-min" name="minQty" type="number" min="0" step="1" value="5" data-mic="number"></div>
+            </div>
+            <div class="grid2">
+              <div class="field"><label for="st-buy">Buy price (₹)</label><input id="st-buy" name="buyPrice" type="number" min="0" step="1" required placeholder="0" data-mic="number"></div>
+              <div class="field"><label for="st-sell">Sell price (₹)</label><input id="st-sell" name="sellPrice" type="number" min="0" step="1" required placeholder="0" data-mic="number"></div>
+            </div>
+            <button class="btn full" type="submit">Save stock item</button>
+          </form>
+        </div>
+        <div class="stack">
+          <div class="card">
+            <div class="card-head">
+              <h3>Inventory list</h3>
+              <span class="small muted">${filtered.length} of ${STOCK.length} items</span>
+            </div>
+            <div class="table-toolbar">
+              <input class="search-input" type="search" data-search="stock" value="${esc(searchQuery.stock || '')}" placeholder="Search items or category…" aria-label="Search stock">
+              <button class="btn sm ${stockLowOnly ? 'saffron' : 'ghost'}" data-act="stock-low-toggle" type="button">${stockLowOnly ? 'Showing low stock' : 'Low stock only'}</button>
+              <button class="btn ghost sm" data-act="csv-stock" type="button">↓ CSV</button>
+            </div>
+            ${filtered.length ? `<div class="table-wrap"><table>
+              <thead><tr><th>Item</th><th class="num">Qty</th><th class="num">Buy</th><th class="num">Sell</th><th>Status</th><th></th></tr></thead>
+              <tbody>${filtered.map(x => `<tr>
+                <td><b>${esc(x.name)}</b><div class="small muted">${esc(x.category || 'General')} · ${esc(x.unit || 'pcs')}</div></td>
+                <td class="num"><div class="qty-stepper">
+                  <button class="btn ghost sm" data-act="stock-dec" data-id="${x.id}" type="button" aria-label="Decrease">−</button>
+                  <b>${Number(x.qty) || 0}</b>
+                  <button class="btn ghost sm" data-act="stock-inc" data-id="${x.id}" type="button" aria-label="Increase">+</button>
+                </div></td>
+                <td class="num">${money(x.buyPrice)}</td>
+                <td class="num">${money(x.sellPrice)}</td>
+                <td>${badge(x)}</td>
+                <td class="num actions-cell">
+                  <button class="btn ghost sm" data-act="edit-tx" data-kind="stock" data-id="${x.id}">Edit</button>
+                  <button class="btn ghost sm" data-act="del-stock" data-id="${x.id}">Delete</button>
+                </td>
+              </tr>`).join('')}</tbody></table></div>`
+            : `<div class="empty">${STOCK.length ? 'No matching items found.' : 'No stock items yet. Add your first product on the left.'}</div>`}
+          </div>
+        </div>
+      </div>`;
+  }
+
+  /* ---------- PARTIES (Customers & Suppliers Directory) ---------- */
+  function renderParties() {
+    const all = buildParties(D.loans, BILLS, T);
+    const totalRec = all.reduce((s, p) => s + p.receivable, 0);
+    const totalPay = all.reduce((s, p) => s + p.payable, 0);
+    const overdueCount = all.filter(p => p.overdue).length;
+    const byRole = partyFilter === 'all' ? all : all.filter(p => p.role === partyFilter || p.role === 'both');
+    const list = filterRows(byRole, searchQuery.parties, ['name', 'phone', 'role']);
+    const waHref = p => {
+      const digits = String(p.phone || '').replace(/\D+/g, '');
+      const base = digits ? `https://wa.me/${digits.length === 10 ? '91' + digits : digits}` : 'https://wa.me/';
+      return `${base}?text=${encodeURIComponent(whatsappReminderText(user.shop, { party: p.name }, p.receivable, currentLang()))}`;
+    };
+    return `
+      ${pageHead('Parties', 'Every customer and supplier auto-organized from your bills & credit', '')}
+      <div class="kpis kpis-4">
+        ${kpi('Total parties', all.length, `${all.filter(p => p.role !== 'supplier').length} customers · ${all.filter(p => p.role !== 'customer').length} suppliers`, '', 'k-blue')}
+        ${kpi('To receive', money(totalRec), 'From customers', 'good', 'k-green')}
+        ${kpi('To pay', money(totalPay), 'To suppliers', totalPay ? 'bad' : '', 'k-red')}
+        ${kpi('Overdue parties', overdueCount, 'Past due date', overdueCount ? 'bad' : 'good', 'k-amber')}
+      </div>
+      <div class="card">
+        <div class="card-head">
+          <h3>Party directory</h3>
+          <div class="party-tabs" role="tablist">
+            <button class="btn sm ${partyFilter === 'all' ? 'saffron' : 'ghost'}" data-act="party-filter" data-val="all" type="button">All</button>
+            <button class="btn sm ${partyFilter === 'customer' ? 'saffron' : 'ghost'}" data-act="party-filter" data-val="customer" type="button">Customers</button>
+            <button class="btn sm ${partyFilter === 'supplier' ? 'saffron' : 'ghost'}" data-act="party-filter" data-val="supplier" type="button">Suppliers</button>
+          </div>
+        </div>
+        <div class="table-toolbar">
+          <input class="search-input" type="search" data-search="parties" value="${esc(searchQuery.parties || '')}" placeholder="Search party name or phone…" aria-label="Search parties">
+          <button class="btn ghost sm" data-act="csv-parties" type="button">↓ CSV</button>
+        </div>
+        ${list.length ? `<div class="table-wrap"><table>
+          <thead><tr><th>Party</th><th>Role</th><th class="num">Billed</th><th class="num">Receivable</th><th class="num">Payable</th><th>Status</th><th></th></tr></thead>
+          <tbody>${list.map(p => `<tr>
+            <td><b>${esc(p.name)}</b>${p.phone ? `<div class="small muted">${esc(p.phone)}</div>` : ''}</td>
+            <td><span class="badge ${p.role === 'supplier' ? 'b-warn' : p.role === 'both' ? 'b-info' : 'b-gray'}">${p.role === 'supplier' ? 'Supplier' : p.role === 'both' ? 'Both' : 'Customer'}</span></td>
+            <td class="num">${p.billed ? `${money(p.billed)} <span class="small muted">(${p.billCount})</span>` : '—'}</td>
+            <td class="num ${p.receivable ? 'good' : ''}">${p.receivable ? money(p.receivable) : '—'}</td>
+            <td class="num ${p.payable ? 'bad' : ''}">${p.payable ? money(p.payable) : '—'}</td>
+            <td>${p.overdue ? '<span class="badge b-bad">Overdue</span>' : (p.receivable || p.payable ? '<span class="badge b-warn">Pending</span>' : '<span class="badge b-good">Settled</span>')}</td>
+            <td class="num actions-cell">
+              ${p.receivable > 0 ? `<a class="btn wa sm" href="${waHref(p)}" target="_blank" rel="noopener">WhatsApp</a>` : ''}
+            </td>
+          </tr>`).join('')}</tbody></table></div>`
+        : `<div class="empty">${all.length ? 'No matching parties found.' : 'Add a customer bill or credit record and your directory builds itself automatically.'}</div>`}
+      </div>`;
+  }
+
+  /* ---------- REPORTS (P&L Statement + GST Summary) ---------- */
+  function renderReports() {
+    const isAll = reportMode === 'all';
+    const sales = isAll ? D.sales : D.sales.filter(x => inM(x, period));
+    const exps = isAll ? D.expenses : D.expenses.filter(x => inM(x, period));
+    const invs = isAll ? D.investments : D.investments.filter(x => inM(x, period));
+    const bills = isAll ? BILLS : BILLS.filter(x => inM(x, period));
+
+    const rev = sum(sales, 'amount');
+    const cogs = sum(sales, 'cost');
+    const gross = rev - cogs;
+    const totalExp = sum(exps, 'amount');
+    const net = gross - totalExp;
+    const totalInv = sum(invs, 'amount');
+    const margin = rev > 0 ? (net / rev * 100).toFixed(1) + '%' : '—';
+    const expCats = groupBy(exps, 'category');
+
+    let taxable = 0, gstTotal = 0, cgstTotal = 0, sgstTotal = 0, gstBills = 0;
+    bills.forEach(b => {
+      const rate = Number(b.gstPct) || 0;
+      const t = billTotalsWithGst(b.items, b.discount, rate);
+      taxable += t.taxable;
+      if (rate > 0) { gstBills++; gstTotal += t.gst; cgstTotal += t.cgst; sgstTotal += t.sgst; }
+    });
+    const ls = loanSummary(D.loans, T);
+    const label = isAll ? 'All time' : monthName(period);
+    return `
+      ${pageHead('Reports', `Business statement & GST summary · ${label}`, `
+        <div class="head-actions">
+          <button class="btn sm ${reportMode === 'month' ? 'saffron' : 'ghost'}" data-act="report-mode" data-val="month" type="button">${shortMonth(period)}</button>
+          <button class="btn sm ${reportMode === 'all' ? 'saffron' : 'ghost'}" data-act="report-mode" data-val="all" type="button">All time</button>
+          <button class="btn ghost sm" data-act="print-report" type="button">Print / PDF</button>
+        </div>`)}
+      <div class="two report-sheet">
+        <div class="card">
+          <div class="card-head"><h3>Profit &amp; Loss Statement</h3><span class="badge ${net >= 0 ? 'b-good' : 'b-bad'}">${net >= 0 ? 'Profitable' : 'Loss'}</span></div>
+          <table class="stmt">
+            <tbody>
+              <tr><td>Total Sales Revenue</td><td class="num"><b>${money(rev)}</b></td></tr>
+              <tr><td>Less: Cost of Goods Sold</td><td class="num bad">− ${money(cogs)}</td></tr>
+              <tr><td><b>Gross Profit</b></td><td class="num ${gross >= 0 ? 'good' : 'bad'}"><b>${money(gross)}</b></td></tr>
+              <tr><td>Less: Operating Expenses</td><td class="num bad">− ${money(totalExp)}</td></tr>
+              <tr class="total"><td>Net ${net >= 0 ? 'Profit' : 'Loss'} (${margin})</td><td class="num ${net >= 0 ? 'good' : 'bad'}">${net < 0 ? '−' : ''}${money(Math.abs(net))}</td></tr>
+              <tr><td class="muted">Capital Investments (assets, excluded from P&amp;L)</td><td class="num" style="color:var(--info)">${money(totalInv)}</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="stack">
+          <div class="card">
+            <div class="card-head"><h3>GST / Tax Summary</h3><span class="small muted">${gstBills} GST bill${gstBills === 1 ? '' : 's'}</span></div>
+            <table class="stmt">
+              <tbody>
+                <tr><td>Total Bills (${bills.length})</td><td class="num">${money(taxable)}</td></tr>
+                <tr><td>CGST Collected</td><td class="num">${money(cgstTotal)}</td></tr>
+                <tr><td>SGST Collected</td><td class="num">${money(sgstTotal)}</td></tr>
+                <tr class="total"><td>Total GST</td><td class="num">${money(gstTotal)}</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="card">
+            <div class="card-head"><h3>Credit Snapshot</h3><a class="link-btn" href="#parties">Open Parties</a></div>
+            <div class="toggle-row" style="padding:8px 0"><span>Customer receivables</span><b class="good">${money(ls.outCustomers)}</b></div>
+            <div class="toggle-row" style="padding:8px 0"><span>Supplier payables</span><b class="bad">${money(ls.outSuppliers)}</b></div>
+            <div class="toggle-row" style="padding:8px 0;border:none"><span>Overdue amount</span><b class="${ls.overdueAmount ? 'bad' : 'good'}">${money(ls.overdueAmount)}</b></div>
+          </div>
+        </div>
+      </div>
+      <div class="two" style="margin-top:18px">
+        <div class="card">
+          <div class="card-head"><h3>Expense breakdown · ${label}</h3></div>
+          ${expCats.length ? expCats.map(g => `<div class="bar-row"><span>${esc(g.name)}</span><b>${money(g.total)}</b></div>
+            <div class="bar"><span style="width:${Math.round(g.total / Math.max(1, totalExp) * 100)}%"></span></div>`).join('') : '<div class="empty">No expenses in this period.</div>'}
+        </div>
+        <div class="card">
+          <div class="card-head"><h3>Download accountant exports</h3></div>
+          <p class="small muted" style="margin-bottom:14px">Every CSV includes a UTF-8 BOM so Hindi names and rupee amounts open cleanly in Microsoft Excel and Google Sheets.</p>
+          <div class="csv-group">
+            <button class="btn ghost sm" data-act="csv-sales" type="button">↓ Sales CSV</button>
+            <button class="btn ghost sm" data-act="csv-expenses" type="button">↓ Expenses CSV</button>
+            <button class="btn ghost sm" data-act="csv-investments" type="button">↓ Investments CSV</button>
+            <button class="btn ghost sm" data-act="csv-loans" type="button">↓ Credit CSV</button>
+            <button class="btn ghost sm" data-act="csv-stock" type="button">↓ Stock CSV</button>
+            <button class="btn ghost sm" data-act="csv-parties" type="button">↓ Parties CSV</button>
+          </div>
+        </div>
+      </div>`;
+  }
+
   /* ---------- Edit modal ---------- */
   function openEditModal(kind, id) {
     let rec = null, title = 'Edit entry', body = '';
@@ -789,6 +1033,24 @@
         </div>
         <div class="field"><label>Due date</label><input name="due" type="date" value="${esc(rec.due || '')}"></div>
         <div class="field"><label>Note</label><input name="note" value="${esc(rec.note || '')}"></div>`;
+    } else if (kind === 'stock') {
+      rec = STOCK.find(x => x.id === id); if (!rec) return;
+      title = 'Edit stock item';
+      const units = ['pcs', 'pack', 'kg', 'L', 'btl', 'box'];
+      body = `
+        <div class="field"><label>Item name</label><input name="name" required value="${esc(rec.name)}"></div>
+        <div class="grid2">
+          <div class="field"><label>Category</label><input name="category" value="${esc(rec.category || '')}"></div>
+          <div class="field"><label>Unit</label><select name="unit">${units.map(u => `<option value="${u}"${u === rec.unit ? ' selected' : ''}>${u}</option>`).join('')}</select></div>
+        </div>
+        <div class="grid2">
+          <div class="field"><label>Qty</label><input name="qty" type="number" min="0" step="1" required value="${Number(rec.qty) || 0}"></div>
+          <div class="field"><label>Low-stock alert</label><input name="minQty" type="number" min="0" step="1" value="${Number(rec.minQty) || 0}"></div>
+        </div>
+        <div class="grid2">
+          <div class="field"><label>Buy price (₹)</label><input name="buyPrice" type="number" min="0" step="1" required value="${Number(rec.buyPrice) || 0}"></div>
+          <div class="field"><label>Sell price (₹)</label><input name="sellPrice" type="number" min="0" step="1" required value="${Number(rec.sellPrice) || 0}"></div>
+        </div>`;
     } else return;
 
     editing = { kind, id };
@@ -839,7 +1101,7 @@
       : `Loss on this sale: −${money(Math.abs(profit))} (${pct}% margin)`;
   }
 
-  const PAGES = { overview: renderOverview, profit: renderProfit, loss: renderLoss, investment: renderInvestment, lend: renderLend, bill: renderBillPage, settings: renderSettings };
+  const PAGES = { overview: renderOverview, profit: renderProfit, loss: renderLoss, investment: renderInvestment, lend: renderLend, bill: renderBillPage, stock: renderStock, parties: renderParties, reports: renderReports, settings: renderSettings };
 
   /* ---------- shell ---------- */
   function paintShell() {
@@ -975,6 +1237,38 @@
       D.loans = D.loans.filter(x => x.id !== el.dataset.id);
       save(); toast('Credit record deleted'); route();
     }
+    else if (act === 'stock-inc') {
+      const it = STOCK.find(x => x.id === el.dataset.id);
+      if (!it) return;
+      it.qty = (Number(it.qty) || 0) + 1;
+      persistStock(); route({ keepScroll: true });
+    }
+    else if (act === 'stock-dec') {
+      const it = STOCK.find(x => x.id === el.dataset.id);
+      if (!it) return;
+      it.qty = Math.max(0, (Number(it.qty) || 0) - 1);
+      persistStock(); route({ keepScroll: true });
+    }
+    else if (act === 'del-stock') {
+      if (!confirm('Delete this stock item?')) return;
+      STOCK = STOCK.filter(x => x.id !== el.dataset.id);
+      persistStock(); toast('Stock item deleted'); route({ keepScroll: true });
+    }
+    else if (act === 'stock-low-toggle') {
+      stockLowOnly = !stockLowOnly;
+      route({ keepScroll: true });
+    }
+    else if (act === 'party-filter') {
+      partyFilter = el.dataset.val || 'all';
+      route({ keepScroll: true });
+    }
+    else if (act === 'report-mode') {
+      reportMode = el.dataset.val === 'all' ? 'all' : 'month';
+      route({ keepScroll: true });
+    }
+    else if (act === 'print-report') {
+      window.print();
+    }
     else if (act === 'sample') {
       if (!confirm('Add sample data to your books?')) return;
       const s = Store.sample();
@@ -982,7 +1276,7 @@
       save(); toast('Sample data loaded'); route();
     }
     else if (act === 'export') {
-      downloadFile(JSON.stringify({ ...D, bills: BILLS }, null, 2), 'kaamsetu-backup-' + today() + '.json', 'application/json');
+      downloadFile(JSON.stringify({ ...D, bills: BILLS, stock: STOCK }, null, 2), 'kaamsetu-backup-' + today() + '.json', 'application/json');
       toast('Backup downloaded ✓');
     }
     else if (act === 'csv-sales') {
@@ -1020,9 +1314,29 @@
       downloadFile(csv, 'kaamsetu-credit-' + today() + '.csv', 'text/csv;charset=utf-8');
       toast('Credit CSV exported ✓');
     }
+    else if (act === 'csv-stock') {
+      const csv = csvExport(STOCK, [
+        { label: 'Item', key: 'name' }, { label: 'Category', key: 'category' },
+        { label: 'Qty', key: 'qty' }, { label: 'Unit', key: 'unit' },
+        { label: 'Buy Price', key: 'buyPrice' }, { label: 'Sell Price', key: 'sellPrice' },
+        { label: 'Low Stock Alert', key: 'minQty' }
+      ]);
+      downloadFile(csv, 'kaamsetu-stock-' + today() + '.csv', 'text/csv;charset=utf-8');
+      toast('Stock CSV exported ✓');
+    }
+    else if (act === 'csv-parties') {
+      const parties = buildParties(D.loans, BILLS, T);
+      const csv = csvExport(parties, [
+        { label: 'Party', key: 'name' }, { label: 'Role', key: 'role' },
+        { label: 'Phone', key: 'phone' }, { label: 'Total Billed', key: 'billed' },
+        { label: 'Receivable', key: 'receivable' }, { label: 'Payable', key: 'payable' }
+      ]);
+      downloadFile(csv, 'kaamsetu-parties-' + today() + '.csv', 'text/csv;charset=utf-8');
+      toast('Parties CSV exported ✓');
+    }
     else if (act === 'reset') {
       if (!confirm('Erase ALL records? This cannot be undone.')) return;
-      D = Store.empty(); BILLS = []; persistBills(); save(); toast('All records erased'); route();
+      D = Store.empty(); BILLS = []; STOCK = []; persistBills(); persistStock(); save(); toast('All records erased'); route();
     }
     else if (act === 'go-profile') {
       const reveal = () => setTimeout(() => {
@@ -1107,8 +1421,27 @@
         const amount = Number(f.amount);
         if (!rec || !f.party.trim() || !(amount > 0)) return toast('Enter a customer or supplier name and a valid amount.');
         rec.party = f.party.trim(); rec.amount = amount; rec.date = f.date || rec.date; rec.due = f.due || ''; rec.note = (f.note || '').trim();
+      } else if (editing.kind === 'stock') {
+        const rec = STOCK.find(x => x.id === editing.id);
+        if (!rec || !f.name.trim()) return toast('Enter a valid item name.');
+        rec.name = f.name.trim(); rec.category = (f.category || '').trim() || 'General'; rec.unit = f.unit || 'pcs';
+        rec.qty = Math.max(0, Number(f.qty) || 0); rec.minQty = Math.max(0, Number(f.minQty) || 0);
+        rec.buyPrice = Math.max(0, Number(f.buyPrice) || 0); rec.sellPrice = Math.max(0, Number(f.sellPrice) || 0);
+        persistStock(); closeEditModal(); toast('Changes saved ✓'); route({ keepScroll: true }); return;
       }
       save(); closeEditModal(); toast('Changes saved ✓'); route({ keepScroll: true });
+    }
+    else if (kind === 'stock') {
+      const name = String(f.name || '').trim();
+      if (!name) return toast('Enter an item name.');
+      STOCK.push({
+        id: uid(), name, category: String(f.category || '').trim() || 'General',
+        unit: f.unit || 'pcs', qty: Math.max(0, Number(f.qty) || 0),
+        minQty: Math.max(0, Number(f.minQty) || 0),
+        buyPrice: Math.max(0, Number(f.buyPrice) || 0),
+        sellPrice: Math.max(0, Number(f.sellPrice) || 0)
+      });
+      persistStock(); toast('Stock item saved ✓'); route();
     }
     else if (kind === 'sale') {
       const amount = Number(f.amount), cost = Number(f.cost || 0);
