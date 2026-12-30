@@ -626,14 +626,28 @@ input,select,textarea{border-radius:10px;border:1px solid var(--line);background
 input:focus,select:focus,textarea:focus{border-color:var(--saffron-2);box-shadow:0 0 0 3px rgba(16,185,129,.16)}
 .inline-form input,.search-input,.cat-filter,.head-actions input[type=month]{border-radius:10px}
 
-/* Clean flat-lifted cards, KPIs & metrics */
-.card{border-radius:16px;border:1px solid var(--line);box-shadow:var(--shadow-sm);transition:box-shadow .2s var(--ease),transform .2s var(--ease),border-color .2s var(--ease)}
-.kpi{background:#fff;border:1px solid var(--line);padding:20px}
-.kpi:hover{transform:translateY(-2px);box-shadow:var(--shadow);border-color:#cbd5e1}
+/* Clean flat-lifted cards, KPIs & metrics with subtle interactive effects */
+@keyframes cardLiftIn{from{opacity:0;transform:translateY(10px) scale(.99)}to{opacity:1;transform:none}}
+.card{border-radius:16px;border:1px solid var(--line);box-shadow:var(--shadow-sm);transition:box-shadow .24s var(--ease),transform .24s var(--ease),border-color .24s var(--ease)}
+.kpi,.metric{position:relative;overflow:hidden;background:#fff;border:1px solid var(--line);animation:cardLiftIn .38s var(--ease) both;transition:transform .28s var(--ease),box-shadow .28s var(--ease),border-color .28s var(--ease)}
+.kpi{padding:20px}
+.metric{padding:20px 20px 14px}
+.kpis .kpi:nth-child(2),.metrics .metric:nth-child(2){animation-delay:45ms}
+.kpis .kpi:nth-child(3),.metrics .metric:nth-child(3){animation-delay:90ms}
+.kpis .kpi:nth-child(4),.metrics .metric:nth-child(4){animation-delay:135ms}
+/* Soft ambient tint wash that glides in on hover (no colored borders) */
+.metric::before,.kpi::before{content:"";position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .32s var(--ease);background:radial-gradient(280px circle at 100% 0%, var(--c, var(--tint-line, #059669)), transparent 72%)}
+.metric::after,.kpi::after{content:"";position:absolute;inset:0;pointer-events:none;opacity:0;transform:translateX(-110%) skewX(-18deg);background:linear-gradient(90deg,transparent,rgba(255,255,255,.55),transparent);transition:transform .65s var(--ease),opacity .35s var(--ease)}
+.metric:hover,.kpi:hover{transform:translateY(-4px);border-color:#cbd5e1;box-shadow:0 12px 28px -12px rgba(15,23,42,.18),0 2px 6px rgba(15,23,42,.05)}
+.metric:hover::before,.kpi:hover::before{opacity:.07}
+.metric:hover::after,.kpi:hover::after{opacity:1;transform:translateX(115%) skewX(-18deg)}
+.metric:active,.kpi:active{transform:translateY(-1px) scale(.992);transition-duration:.1s}
+.metric .spark rect{transition:opacity .25s var(--ease),transform .25s var(--ease);transform-origin:bottom center}
+.metric:hover .spark rect{opacity:.5}
+.metric:hover .spark rect:last-of-type{opacity:1}
+.metric .m-val,.kpi .kpi-val{transition:transform .25s var(--ease)}
+.metric:hover .m-val,.kpi:hover .kpi-val{transform:translateX(2px)}
 .kpi .kpi-val{font-family:var(--font-display);font-size:30px;letter-spacing:-.03em;color:var(--ink)}
-.metric{background:#fff;border:1px solid var(--line);padding:20px 20px 14px}
-.metric::after{display:none}
-.metric:hover{transform:translateY(-2px);box-shadow:var(--shadow);border-color:#cbd5e1}
 .m-val{font-family:var(--font-display);font-size:29px;letter-spacing:-.03em;color:var(--ink)}
 .badge{border-radius:6px;font-weight:600;padding:3px 9px;font-size:11.5px}
 .b-good{background:#ecfdf5;color:#047857}
