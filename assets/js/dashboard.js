@@ -170,8 +170,18 @@
   let scanMissingKey = false;
   let scanSuccess = '';
   let scanSaving = false;
+  let scanTarget = 'stock'; // 'stock' | 'profit' | 'loss' | 'investment' | 'lend' | 'bill'
 
-  const monthPicker = () => `<div class="head-actions"><input type="month" id="period" value="${period}" aria-label="Choose month"></div>`;
+  const SCAN_TARGETS = [
+    { key: 'stock', label: 'Stock', hash: '#stock' },
+    { key: 'profit', label: 'Profit', hash: '#profit' },
+    { key: 'loss', label: 'Loss', hash: '#loss' },
+    { key: 'investment', label: 'Investment', hash: '#investment' },
+    { key: 'lend', label: 'Lend', hash: '#lend' },
+    { key: 'bill', label: 'Bill', hash: '#bill' }
+  ];
+  const scanBtn = target => `<button class="btn sm scan-head-btn" data-act="open-scanner" data-target="${target}" type="button"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg><span>Scan Bill</span></button>`;
+  const monthPicker = (target = '') => `<div class="head-actions">${target ? scanBtn(target) : ''}<input type="month" id="period" value="${period}" aria-label="Choose month"></div>`;
   const pageHead = (title, sub, extra = '') => `
     <div class="page-head"><div><h2>${title}</h2><p class="muted" style="margin:4px 0 0">${sub}</p></div>${extra || monthPicker()}</div>`;
 
@@ -194,6 +204,7 @@
       <a class="quick-pill qp-red" href="#loss"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="22 17 13.5 8.5 8.5 13.5 2 7"/><polyline points="16 17 22 17 22 11"/></svg><span>+ Add expense</span></a>
       <a class="quick-pill qp-amber" href="#lend"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2"/><circle cx="12" cy="12" r="3"/></svg><span>+ Add credit</span></a>
       <a class="quick-pill qp-saffron" href="#bill"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 2h14v20l-2.8-1.8L13.5 22 12 20.8 10.5 22 7.8 20.2 5 22z"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="9" y1="13" x2="15" y2="13"/></svg><span>+ Make bill</span></a>
+      <button class="quick-pill qp-blue" data-act="open-scanner" data-target="stock" type="button"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg><span>Scan Bill</span></button>
     </div>`;
 
   /* ---------- charts (SVG, no libraries) ---------- */
@@ -364,7 +375,7 @@
     const best = topItems(c.sales, 5);
     const maxRev = Math.max(1, ...best.map(x => x.revenue));
     return `
-      ${pageHead('Profit', 'Sales minus cost price, month by month')}
+      ${pageHead('Profit', 'Sales minus cost price, month by month', monthPicker('profit'))}
       <div class="kpis kpis-3">
         ${kpi('Profit this month', money(c.profit), `${c.sales.length} sales`, c.profit < 0 ? 'bad' : 'good', 'k-green')}
         ${kpi('Revenue', money(c.revenue), 'Total sales value', '', 'k-blue')}
@@ -426,7 +437,7 @@
     const filteredByCat = catFilter.loss ? sorted.filter(x => (x.category || 'Other') === catFilter.loss) : sorted;
     const list = filterRows(filteredByCat, searchQuery.loss, ['title', 'category', 'date']);
     return `
-      ${pageHead('Loss', 'Expenses and costs that reduce your profit')}
+      ${pageHead('Loss', 'Expenses and costs that reduce your profit', monthPicker('loss'))}
       <div class="kpis kpis-3">
         ${kpi('Loss this month', money(c.loss), `Compared: <span class="badge ${ch.cls}">${ch.txt}</span>`, 'bad', 'k-red')}
         ${kpi('Net after expenses', (c.net < 0 ? '−' : '') + money(Math.abs(c.net)), c.net < 0 ? 'Net loss this month' : 'Net profit this month', c.net < 0 ? 'bad' : 'good', 'k-green')}
@@ -482,7 +493,7 @@
     const filteredByCat = catFilter.investment ? sorted.filter(x => (x.category || 'Other') === catFilter.investment) : sorted;
     const list = filterRows(filteredByCat, searchQuery.investment, ['title', 'category', 'date']);
     return `
-      ${pageHead('Investment', 'Money your shop puts into equipment and assets')}
+      ${pageHead('Investment', 'Money your shop puts into equipment and assets', monthPicker('investment'))}
       <div class="kpis kpis-3">
         ${kpi('Invested this month', money(c.invest), `Compared: <span class="badge ${ch.cls}">${ch.txt}</span>`, '', 'k-teal')}
         ${kpi('Total invested', money(total), `${D.investments.length} assets in total`, '', 'k-blue')}
@@ -564,7 +575,7 @@
       </tbody></table></div>` : '<div class="empty">No records yet.</div>';
 
     return `
-      ${pageHead('Lend', 'Credit you give customers, and credit your suppliers give you')}
+      ${pageHead('Lend', 'Credit you give customers, and credit your suppliers give you', monthPicker('lend'))}
       <div class="kpis kpis-4">
         ${kpi('Lent this month', money(c.lend), `Compared: <span class="badge ${ch.cls}">${ch.txt}</span>`, '', 'k-amber')}
         ${kpi('Customers owe', money(ls.outCustomers), `${money(c.collected)} collected this month`, '', 'k-blue')}
@@ -650,7 +661,7 @@
     const flat = sorted.map(b => Object.assign({}, b, { cname: (b.customer && b.customer.name) || 'Walk-in' }));
     const recent = filterRows(flat, searchQuery.bill, ['number', 'date', 'cname']).slice(0, 30);
     return `
-      ${pageHead('Bill', 'Make a customer bill — goods, prices, total — and keep a copy', '')}
+      ${pageHead('Bill', 'Make a customer bill — goods, prices, total — and keep a copy', `<div class="head-actions">${scanBtn('bill')}</div>`)}
       ${cloud && !billsCloud ? '<div class="guest-banner" role="status"><span><b>Bills are on this device only.</b> Run the SQL in supabase/schema.sql to sync them.</span></div>' : ''}
       ${stockDatalist()}
       <div class="grid-bill">
@@ -849,7 +860,7 @@
       return '<span class="badge b-good">In stock</span>';
     };
     return `
-      ${pageHead('Stock', 'Track shop inventory, buy/sell prices, and low-stock alerts', `<div class="head-actions"><a class="btn sm" href="#scanner">Scan Bill</a></div>`)}
+      ${pageHead('Stock', 'Track shop inventory, buy/sell prices, and low-stock alerts', `<div class="head-actions">${scanBtn('stock')}</div>`)}
       <div class="kpis kpis-4">
         ${kpi('Total items', totalItems, `${STOCK.reduce((s, x) => s + (Number(x.qty) || 0), 0)} units on shelf`, '', 'k-blue')}
         ${kpi('Stock value', money(stockValue), 'At purchase cost', '', 'k-teal')}
@@ -957,9 +968,21 @@
 
   function renderScanner() {
     const total = scanTotalValue();
+    const targetMeta = SCAN_TARGETS.find(t => t.key === scanTarget) || SCAN_TARGETS[0];
+    const saveNote = scanTarget === 'stock'
+      ? (cloud && stockCloud ? 'Saves to Supabase Stock table & updates existing quantities.' : 'Saves to browser Stock & syncs to Supabase once the stock table is created.')
+      : scanTarget === 'bill'
+        ? 'Creates a new customer bill with all items below & records the sale.'
+        : `Saves each item below directly into ${targetMeta.label}.`;
     return `
-      ${pageHead('Smart Bill Scanner', 'Snap a bill or slip photo — AI extracts items so you can review & save to Stock', `<div class="head-actions"><a class="btn ghost sm" href="#stock">Open Stock</a></div>`)}
+      ${pageHead('Smart Bill Scanner', 'Snap a bill or slip photo — AI extracts items so you can review & save to any section', `<div class="head-actions"><a class="btn ghost sm" href="${targetMeta.hash}">Open ${targetMeta.label}</a></div>`)}
       <div class="card scan-card">
+        <div class="scan-target-row" role="group" aria-label="Save scanned items to">
+          <span class="small muted">Save to:</span>
+          <div class="scan-target-pills">
+            ${SCAN_TARGETS.map(t => `<button class="btn sm ${scanTarget === t.key ? '' : 'ghost'}" data-act="scan-target" data-val="${t.key}" type="button">${t.label}</button>`).join('')}
+          </div>
+        </div>
         <div class="scan-drop ${scanPreview ? 'has-preview' : ''}">
           ${scanPreview ? `
             <div class="scan-preview-wrap">
@@ -1011,7 +1034,7 @@
         ${scanSuccess ? `
           <div class="scan-banner ok" role="status">
             <div><b>Saved successfully ✓</b> <span class="small">${esc(scanSuccess)}</span></div>
-            <a class="btn sm" href="#stock">Open Stock</a>
+            <a class="btn sm" href="${targetMeta.hash}">Open ${targetMeta.label}</a>
           </div>
         ` : ''}
       </div>
@@ -1052,13 +1075,13 @@
             <div class="scan-total">Estimated bill total: <b id="scan-total-val">${money(total)}</b></div>
           </div>
           <div class="scan-save-bar">
-            <button class="btn" data-act="scan-save-db" type="button" ${scanSaving ? 'disabled' : ''}>${scanSaving ? 'Saving…' : 'Save to Database'}</button>
-            <span class="small muted">${cloud && stockCloud ? 'Saves to Supabase Stock table & updates existing quantities.' : 'Saves to browser Stock & syncs to Supabase once the stock table is created.'}</span>
+            <button class="btn" data-act="scan-save-db" type="button" ${scanSaving ? 'disabled' : ''}>${scanSaving ? 'Saving…' : `Save to ${targetMeta.label}`}</button>
+            <span class="small muted">${saveNote}</span>
           </div>
         </div>
       ` : `
         <div class="card scan-review-empty">
-          <div class="small muted">Extracted rows will appear here for review before saving to your stock.</div>
+          <div class="small muted">Extracted rows will appear here for review before saving.</div>
           <button class="btn ghost sm" data-act="scan-add-row" type="button">+ Add row manually</button>
         </div>
       `}
@@ -1524,6 +1547,21 @@
       stockLowOnly = !stockLowOnly;
       route({ keepScroll: true });
     }
+    else if (act === 'open-scanner') {
+      const nextTarget = el.dataset.target || 'stock';
+      if (SCAN_TARGETS.some(t => t.key === nextTarget)) scanTarget = nextTarget;
+      scanSuccess = '';
+      if ((location.hash || '').slice(1) === 'scanner') route();
+      else location.hash = 'scanner';
+    }
+    else if (act === 'scan-target') {
+      const nextTarget = el.dataset.val || 'stock';
+      if (SCAN_TARGETS.some(t => t.key === nextTarget)) {
+        scanTarget = nextTarget;
+        scanSuccess = '';
+        route({ keepScroll: true });
+      }
+    }
     else if (act === 'scan-clear') {
       scanPreview = ''; scanBase64 = ''; scanError = ''; scanMissingKey = false; scanSuccess = ''; scanLoading = false;
       route({ keepScroll: true });
@@ -1536,7 +1574,7 @@
         { item_name: 'Sugar 1kg', quantity: 12, price: 44 },
         { item_name: 'Tea Powder 500g', quantity: 6, price: 190 }
       ];
-      toast('Sample items loaded — edit or save to Stock');
+      toast('Sample items loaded — edit or save');
       route({ keepScroll: true });
     }
     else if (act === 'scan-add-row') {
@@ -1599,6 +1637,103 @@
       if (!valid.length) return toast('Enter at least one item name before saving.');
       scanSaving = true; scanError = ''; scanSuccess = '';
       route({ keepScroll: true });
+      const dateStr = today();
+      if (scanTarget === 'profit') {
+        let count = 0;
+        valid.forEach(row => {
+          const amt = Math.round((row.quantity || 1) * row.price) || Math.round(row.price);
+          if (!(amt > 0)) return;
+          D.sales.push({ id: uid(), date: dateStr, title: row.item_name, category: 'Scanned', amount: amt, cost: 0 });
+          count++;
+        });
+        save();
+        scanSaving = false;
+        if (!count) { scanError = 'Enter a price greater than 0 to save to Profit.'; route({ keepScroll: true }); return; }
+        scanItems = [];
+        scanSuccess = `${count} sale entr${count === 1 ? 'y' : 'ies'} saved to Profit.`;
+        toast('Saved to Profit ✓');
+        route({ keepScroll: true });
+        return;
+      }
+      if (scanTarget === 'loss') {
+        let count = 0;
+        valid.forEach(row => {
+          const amt = Math.round((row.quantity || 1) * row.price) || Math.round(row.price);
+          if (!(amt > 0)) return;
+          D.expenses.push({ id: uid(), date: dateStr, title: row.item_name, category: 'Other', amount: amt });
+          count++;
+        });
+        save();
+        scanSaving = false;
+        if (!count) { scanError = 'Enter a price greater than 0 to save to Loss.'; route({ keepScroll: true }); return; }
+        scanItems = [];
+        scanSuccess = `${count} expense entr${count === 1 ? 'y' : 'ies'} saved to Loss.`;
+        toast('Saved to Loss ✓');
+        route({ keepScroll: true });
+        return;
+      }
+      if (scanTarget === 'investment') {
+        let count = 0;
+        valid.forEach(row => {
+          const amt = Math.round((row.quantity || 1) * row.price) || Math.round(row.price);
+          if (!(amt > 0)) return;
+          D.investments.push({ id: uid(), date: dateStr, title: row.item_name, category: 'Stock / inventory', amount: amt });
+          count++;
+        });
+        save();
+        scanSaving = false;
+        if (!count) { scanError = 'Enter a price greater than 0 to save to Investment.'; route({ keepScroll: true }); return; }
+        scanItems = [];
+        scanSuccess = `${count} asset entr${count === 1 ? 'y' : 'ies'} saved to Investment.`;
+        toast('Saved to Investment ✓');
+        route({ keepScroll: true });
+        return;
+      }
+      if (scanTarget === 'lend') {
+        let count = 0;
+        valid.forEach(row => {
+          const amt = Math.round((row.quantity || 1) * row.price) || Math.round(row.price);
+          if (!(amt > 0)) return;
+          D.loans.push({ id: uid(), kind: 'lend', party: row.item_name, amount: amt, date: dateStr, due: '', note: 'From scanned bill', repayments: [] });
+          count++;
+        });
+        save();
+        scanSaving = false;
+        if (!count) { scanError = 'Enter a price greater than 0 to save to Lend.'; route({ keepScroll: true }); return; }
+        scanItems = [];
+        scanSuccess = `${count} credit record${count === 1 ? '' : 's'} saved to Lend.`;
+        toast('Saved to Lend ✓');
+        route({ keepScroll: true });
+        return;
+      }
+      if (scanTarget === 'bill') {
+        const items = valid.map(r => ({ name: r.item_name, qty: r.quantity || 1, rate: r.price || 0 }));
+        const totals = billTotalsWithGst(items, 0, 0);
+        if (!(totals.total > 0)) {
+          scanSaving = false;
+          scanError = 'Bill total must be greater than ₹0.';
+          route({ keepScroll: true });
+          return;
+        }
+        const bill = {
+          id: uid(), number: nextBillNumber(BILLS), date: dateStr,
+          customer: { name: 'Walk-in', phone: '', address: '' },
+          items, discount: 0, gstPct: 0, cost: 0, note: 'Created from Smart Bill Scanner',
+          total: totals.total, createdAt: new Date().toISOString()
+        };
+        const saleId = uid();
+        D.sales.push({ id: saleId, date: dateStr, title: `Bill ${bill.number} · Scanned`, category: 'Sales', amount: bill.total, cost: 0 });
+        bill.salesId = saleId;
+        BILLS.push(bill);
+        save(); persistBills();
+        viewingBill = bill.id;
+        scanSaving = false;
+        scanItems = [];
+        scanSuccess = `Bill ${bill.number} (${money(bill.total)}) created & saved.`;
+        toast('Bill created ✓');
+        route({ keepScroll: true });
+        return;
+      }
       const changed = [];
       let addedCount = 0, updatedCount = 0;
       valid.forEach(row => {

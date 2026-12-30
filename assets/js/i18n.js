@@ -569,7 +569,26 @@
     "Gemini API key required": "Gemini API कुंजी आवश्यक है",
     "Scan failed": "स्कैन विफल हुआ",
     "Stock updated ✓": "स्टॉक अपडेट हो गया ✓",
-    "Extracted rows will appear here for review before saving to your stock.": "स्टॉक में सेव करने से पहले निकाले गए सामान यहाँ दिखेंगे।"
+    "Extracted rows will appear here for review before saving to your stock.": "स्टॉक में सेव करने से पहले निकाले गए सामान यहाँ दिखेंगे।",
+    "Extracted rows will appear here for review before saving.": "सेव करने से पहले निकाले गए सामान यहाँ दिखेंगे।",
+    "Snap a bill or slip photo — AI extracts items so you can review & save to any section": "बिल या पर्ची की फोटो खींचें — AI सामान निकालेगा, जाँच कर किसी भी सेक्शन में सेव करें",
+    "Save to:": "इसमें सेव करें:",
+    "Save to Stock": "स्टॉक में सेव करें",
+    "Save to Profit": "मुनाफ़े में सेव करें",
+    "Save to Loss": "नुकसान में सेव करें",
+    "Save to Investment": "निवेश में सेव करें",
+    "Save to Lend": "उधार में सेव करें",
+    "Save to Bill": "बिल में सेव करें",
+    "Open Profit": "मुनाफ़ा खोलें",
+    "Open Loss": "नुकसान खोलें",
+    "Open Investment": "निवेश खोलें",
+    "Open Lend": "उधार खोलें",
+    "Open Bill": "बिल खोलें",
+    "Saved to Profit ✓": "मुनाफ़े में सेव हो गया ✓",
+    "Saved to Loss ✓": "नुकसान में सेव हो गया ✓",
+    "Saved to Investment ✓": "निवेश में सेव हो गया ✓",
+    "Saved to Lend ✓": "उधार में सेव हो गया ✓",
+    "Bill created ✓": "बिल बन गया ✓"
   };
 
   /* ---------- regex rules for interpolated strings ---------- */
