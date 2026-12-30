@@ -21,18 +21,17 @@
     "About us": "हमारे बारे में",
     "What we do": "हम क्या करते हैं",
     "How it works": "यह कैसे काम करता है",
-    "Built only for shop owners in India": "सिर्फ़ भारत के दुकानदारों के लिए बना",
-    "Your shop's": "आपकी दुकान का",
-    "right hand": "दायाँ हाथ",
-    "for every rupee.": ", हर रुपये के लिए।",
-    "KAAMSETU is the accountant that sits beside you at the counter. Log shop sales and expenses, see whether your shop is in profit or loss, and keep honest records of credit you give to customers and credit you take from suppliers.":
-      "KAAMSETU वह मुनीम है जो काउंटर पर आपके साथ बैठा है। दुकान की बिक्री और खर्च लिखें, जानें कि दुकान मुनाफ़े में है या नुकसान में, और ग्राहकों को दिए गए व सप्लायर से लिए गए उधार का पूरा हिसाब रखें।",
+    "Smart digital bahi-khata for Indian shops": "भारतीय दुकानों के लिए स्मार्ट डिजिटल बही-खाता",
+    "Every rupee of your shop,": "आपकी दुकान का हर रुपया,",
+    "crystal clear.": "बिल्कुल साफ़।",
+    "Track daily sales, expenses, investments, and udhar from one fast dashboard. Create GST-ready bills, send polite WhatsApp payment reminders, speak entries in Hindi or English, and get plain-language advice on how your shop is doing.":
+      "एक तेज़ डैशबोर्ड से रोज़ की बिक्री, खर्च, निवेश और उधार का हिसाब रखें। GST बिल बनाएँ, व्हाट्सऐप पर भुगतान रिमाइंडर भेजें, हिंदी या अंग्रेज़ी में बोलकर एंट्री करें और सीधी भाषा में सलाह पाएँ।",
     "Start free →": "मुफ़्त शुरू करें →",
     "I already have an account": "मेरा खाता पहले से है",
     "Try as guest": "मेहमान के रूप में आज़माएँ",
-    "No accounting degree needed": "अकाउंटिंग की डिग्री ज़रूरी नहीं",
-    "Google or email sign-in": "Google या ईमेल से साइन इन",
-    "Works on any phone": "किसी भी फ़ोन पर काम करता है",
+    "Voice entry in Hindi & English": "हिंदी और अंग्रेज़ी में वॉइस एंट्री",
+    "WhatsApp bills & reminders": "व्हाट्सऐप बिल और रिमाइंडर",
+    "Works offline on any phone": "किसी भी फ़ोन पर ऑफ़लाइन चलता है",
 
     // Landing · demo ledger aside
     "Net position · this month": "इस महीने की कुल स्थिति",
@@ -45,64 +44,65 @@
     "Advice": "सलाह",
 
     // Landing · numbers band
-    "Core modules in one dashboard": "एक डैशबोर्ड में मुख्य मॉड्यूल",
-    "Sign-in ways: Google or email": "साइन-इन के तरीके: Google या ईमेल",
-    "Months of shop profit history": "महीनों का मुनाफ़ा-नुकसान इतिहास",
-    "Cost to start, every shopkeeper": "शुरू करने की लागत, हर दुकानदार के लिए",
+    "Built-in tools in one dashboard": "एक डैशबोर्ड में बिल्ट-इन टूल",
+    "Languages: English & हिन्दी": "भाषाएँ: English और हिन्दी",
+    "1-tap": "1-टैप",
+    "Free to start for every shop": "हर दुकान के लिए शुरू करना मुफ़्त",
 
     // Landing · modules section
-    "Everything your accountant would ask for, in one place.": "वह सब जो आपके मुनीम को चाहिए — एक ही जगह।",
-    "No spreadsheets, no jargon. Just the numbers you need to run the shop well.": "कोई स्प्रेडशीट नहीं, कोई घुमावदार भाषा नहीं। बस वे नंबर जो दुकान बढ़िया चलाने के लिए चाहिए।",
-    "Sales & transactions": "बिक्री और लेनदेन",
-    "Record each sale with its cost price. Revenue, margin and per-item profit are worked out for you.":
-      "हर बिक्री लागत मूल्य सहित लिखें। बिक्री, मार्जिन और हर आइटम का मुनाफ़ा अपने आप निकलता है।",
-    "Profit & loss": "मुनाफ़ा और नुकसान",
-    "Monthly and all-time statements show gross profit, expenses and net profit or loss in one glance.":
-      "महीनेवार और अब तक के हिसाब में सकल मुनाफ़ा, खर्च और शुद्ध मुनाफ़ा/नुकसान एक नज़र में।",
+    "Everything you need": "जो कुछ आपको चाहिए",
+    "Run your counter like a modern business.": "अपना काउंटर आधुनिक बिज़नेस की तरह चलाएँ।",
+    "Zero spreadsheets, zero jargon — just fast tools built for real Indian shops.": "कोई स्प्रेडशीट नहीं, कोई कठिन भाषा नहीं — सिर्फ़ भारतीय दुकानों के लिए तेज़ टूल।",
+    "Sales & live margins": "बिक्री और लाइव मार्जिन",
+    "Log each sale with cost price to see profit instantly. Spot your top-selling items, search history, edit entries, and export CSV reports.":
+      "लागत मूल्य के साथ हर बिक्री दर्ज करें और तुरंत मुनाफ़ा देखें। टॉप आइटम जानें, खोजें, एंट्री एडिट करें और CSV रिपोर्ट डाउनलोड करें।",
+    "Daily pulse & insights": "दैनिक झलक और सलाह",
+    "Track 14-day sales vs expenses and 6-month trends. Get plain-language advice on net profit, margin health, and rising costs.":
+      "पिछले 14 दिनों की बिक्री बनाम खर्च और 6 महीने का रुझान देखें। मुनाफ़े, मार्जिन और बढ़ते खर्च पर सीधी सलाह पाएँ।",
     "Expense control": "खर्च का हिसाब",
-    "Shop rent, staff salary, electricity and delivery costs are grouped by category, with your biggest cost called out.":
-      "किराया, वेतन, बिजली और डिलीवरी खर्च श्रेणी के हिसाब से बंटे हैं — सबसे बड़ा खर्च अलग से बताया जाता है।",
+    "Group rent, salary, electricity, and delivery costs by category. Filter fast, fix mistakes anytime, and catch your biggest expense early.":
+      "किराया, वेतन, बिजली और डिलीवरी खर्च को श्रेणी में बाँटें। तुरंत फ़िल्टर करें, कभी भी सुधारें और सबसे बड़ा खर्च समय पर पकड़ें।",
     "Investment tracker": "निवेश ट्रैकर",
-    "See how much your shop has put into coolers, racks and equipment, kept apart from day-to-day costs.":
-      "देखें कि दुकान ने कूलर, रैक और उपकरण में कितना लगाया है — रोज़ के खर्च से बिल्कुल अलग।",
-    "Credit & loans": "उधार और हिसाब",
-    "Know which customers owe your shop and which suppliers you owe, with due dates, part payments and overdue alerts.":
-      "जानें कि कौन से ग्राहक दुकान के पैसे दबाते हैं और दुकान किन सप्लायर की देनदार है — देय तारीख, किश्तों और बकाया अलर्ट के साथ।",
-    "Private shop account": "निजी दुकान खाता",
-    "Each shop gets its own secure dashboard, signed in with Google or email and password.":
-      "हर दुकान को अपना सुरक्षित डैशबोर्ड मिलता है — Google या ईमेल से साइन इन।",
+    "Keep coolers, racks, vehicles, and shop upgrades separate from daily expenses so your real monthly profit stays accurate.":
+      "कूलर, रैक, वाहन और दुकान के अपग्रेड को रोज़ के खर्च से अलग रखें ताकि आपका असली मासिक मुनाफ़ा सही रहे।",
+    "Udhar & WhatsApp alerts": "उधार और व्हाट्सऐप रिमाइंडर",
+    "Track customer and supplier credit with due dates, full repayment history, overdue badges, and one-tap WhatsApp payment reminders.":
+      "ग्राहक और सप्लायर के उधार, देय तारीख, भुगतान इतिहास, लेट अलर्ट और एक टैप में व्हाट्सऐप रिमाइंडर संभालें।",
+    "GST bills & secure sync": "GST बिल और सुरक्षित सिंक",
+    "Create printable bills with optional CGST/SGST splits, share on WhatsApp, back up as JSON, and sync privately with Google or email sign-in.":
+      "CGST/SGST के साथ प्रिंट होने वाले बिल बनाएँ, व्हाट्सऐप पर भेजें, JSON बैकअप रखें और Google या ईमेल से सुरक्षित सिंक करें।",
 
     // Landing · how it works
-    "From sign-up to your first profit report in three steps.": "साइन-अप से पहली मुनाफ़ा रिपोर्ट तक — तीन कदम।",
+    "From setup to real profit clarity in three steps.": "सेटअप से असली मुनाफ़े की समझ तक — तीन कदम।",
     "Open your shop account": "अपनी दुकान का खाता खोलें",
-    "Sign up with Google or email and tell us your shop name. Done in under a minute.":
-      "Google या ईमेल से साइन अप करें और दुकान का नाम बताएँ। एक मिनट से भी कम में हो जाएगा।",
-    "Note the day's business": "दिन का कारोबार लिखें",
-    "Add sales, expenses, investments and loans from the dashboard as you go.":
-      "डैशबोर्ड में बिक्री, खर्च, निवेश और उधार — जैसे-जैसे होता जाए, लिखते जाइए।",
-    "Read the story in numbers": "नंबरों में कहानी पढ़ें",
-    "See whether you made or lost money, and get plain-language advice on what to do next.":
-      "देखें मुनाफ़ा हुआ या नुकसान — और आगे क्या करना है, उसकी सीधी सलाह पाएँ।",
+    "Sign up with Google or email in under a minute — or explore right away as a guest with sample data.":
+      "एक मिनट में Google या ईमेल से साइन अप करें — या सैंपल डेटा के साथ तुरंत मेहमान के रूप में आज़माएँ।",
+    "Log or speak the day’s work": "दिन का काम लिखें या बोलकर दर्ज करें",
+    "Add sales, expenses, credit, and GST bills by typing or using voice input in Hindi and English.":
+      "टाइप करके या हिंदी और अंग्रेज़ी में बोलकर बिक्री, खर्च, उधार और GST बिल जोड़ें।",
+    "Act on clear numbers": "साफ़ नंबरों के आधार पर फ़ैसला लें",
+    "Check daily trends, share invoices, send WhatsApp reminders, and download Excel-ready CSV reports anytime.":
+      "दैनिक रुझान देखें, बिल शेयर करें, व्हाट्सऐप रिमाइंडर भेजें और कभी भी Excel के लिए CSV रिपोर्ट डाउनलोड करें।",
 
     // Landing · about
-    "We build the bridge between your counter and clear money decisions.": "हम काउंटर और पैसों के साफ़ फ़ैसलों के बीच सेतु बनाते हैं।",
+    "Built for the counter, designed for clarity.": "काउंटर के लिए बना, स्पष्टता के लिए डिज़ाइन।",
     "KAAMSETU means": "KAAMSETU का मतलब है",
     "the bridge to work": "काम तक का पुल",
-    "We built it only for shops: kirana stores, medical shops, general stores and wholesalers who work hard every day but rarely find time for bookkeeping.":
-      "इसे सिर्फ़ दुकानों के लिए बनाया है: किराना, मेडिकल, जनरल स्टोर और थोक व्यापारी — जो दिन भर मेहनत करते हैं पर हिसाब-किताब का समय नहीं निकाल पाते।",
-    "A shop owner should not need a finance degree to know whether the month was good. We do the accounting quietly in the background, so you can focus on your customers.":
-      "दुकानदार को यह जानने के लिए फ़ाइनेंस की डिग्री नहीं चाहिए कि महीना कैसा रहा। हम हिसाब चुपचाप पीछे-पीछे करते हैं, ताकि आप ग्राहकों पर ध्यान दें।",
+    "It is crafted for kirana stores, medical shops, general stores, and wholesalers who work hard all day and want effortless bookkeeping.":
+      "इसे किराना, मेडिकल, जनरल स्टोर और थोक दुकानों के लिए बनाया गया है जो दिन भर मेहनत करते हैं और आसान हिसाब चाहते हैं।",
+    "You shouldn’t need an accounting degree to know how your month is going. Kaamsetu handles the math, bills, reminders, and insights quietly in the background.":
+      "अपना महीना कैसा चल रहा है, यह जानने के लिए अकाउंटिंग की डिग्री नहीं चाहिए। कामसेतु हिसाब, बिल, रिमाइंडर और सलाह चुपचाप पीछे संभालता है।",
     "Created by": "निर्माता:",
     ", from": ", स्थित",
     "Our mission": "हमारा मिशन",
-    "Make professional-grade accounting simple, fast and free for small shops.":
-      "छोटी दुकानों के लिए प्रोफ़ेशनल हिसाब-किताब को सरल, तेज़ और मुफ़्त बनाना।",
+    "Make modern, reliable shop accounting simple, fast, and free for small businesses.":
+      "छोटे व्यवसायों के लिए आधुनिक और भरोसेमंद हिसाब-किताब को सरल, तेज़ और मुफ़्त बनाना।",
     "Our vision": "हमारा दृष्टिकोण",
-    "Every shopkeeper in India runs the business with confidence, backed by real numbers.":
-      "भारत का हर दुकानदार आत्मविश्वास से धंधा चलाए — सच्चे नंबरों के भरोसे।",
+    "Every shopkeeper in India makes confident decisions backed by real-time numbers.":
+      "भारत का हर दुकानदार ताज़ा और सच्चे नंबरों के भरोसे आत्मविश्वास से फ़ैसला ले।",
     "Our promise": "हमारा वादा",
-    "Plain language, big actions and your data kept private to your shop.":
-      "सरल भाषा, बड़े कदम, और आपका डेटा सिर्फ़ आपकी दुकान का।",
+    "Plain language, instant backups, and your shop’s data kept strictly private.":
+      "सरल भाषा, तुरंत बैकअप और आपकी दुकान का डेटा पूरी तरह निजी।",
     // Landing · about — app download
     "KAAMSETU on your phone": "आपके फ़ोन पर KAAMSETU",
     "Download the Android app — it installs on your phone like an APK (via Chrome), opens full-screen and works even when the network doesn't. No Play Store needed, free forever.":
@@ -110,8 +110,8 @@
     "Download Android app": "Android ऐप डाउनलोड करें",
 
     // Landing · CTA band & footer
-    "Ready to know your real profit?": "अपना असली मुनाफ़ा जानने को तैयार हैं?",
-    "Open your shop's dashboard today. It takes less than a minute.": "आज ही अपनी दुकान का डैशबोर्ड खोलिए। एक मिनट से भी कम लगेगा।",
+    "Ready to run your shop smarter?": "अपनी दुकान स्मार्ट तरीके से चलाने को तैयार हैं?",
+    "Start tracking sales, udhar, and GST bills free — in under a minute.": "एक मिनट से भी कम में बिक्री, उधार और GST बिल मुफ़्त ट्रैक करना शुरू करें।",
     "Create my free account →": "मेरा मुफ़्त खाता बनाएँ →",
     "Your shop's right hand · Created by Pradeep Kumar · Bhelwa Chhatuani, Motihari, Bihar, India":
       "आपकी दुकान का दायाँ हाथ · निर्माता: Pradeep Kumar · Bhelwa Chhatuani, Motihari, Bihar, India",
