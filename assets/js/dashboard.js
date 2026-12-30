@@ -80,7 +80,7 @@
   const view = $('#view');
   const T = today();
 
-  const TITLES = { overview: 'Overview', profit: 'Profit', loss: 'Loss', investment: 'Investment', lend: 'Lend', bill: 'Bill', stock: 'Stock', parties: 'Parties', reports: 'Reports', settings: 'Settings' };
+  const TITLES = { overview: 'Overview', profit: 'Profit', loss: 'Loss', investment: 'Investment', lend: 'Lend', bill: 'Bill', stock: 'Stock', scanner: 'Scan Bill', parties: 'Parties', reports: 'Reports', settings: 'Settings' };
   const COLORS = { profit: '#059669', loss: '#dc2626', investment: '#2563eb', lend: '#d97706' };
   const LABELS = { profit: 'Profit', loss: 'Loss', investment: 'Investment', lend: 'Lend' };
 
@@ -129,6 +129,18 @@
     return [];
   };
   let STOCK = loadStock();
+  let stockCloud = cloud;
+  if (cloud && typeof Remote.loadStock === 'function') {
+    try {
+      const remoteStock = await Remote.loadStock();
+      if (Array.isArray(remoteStock) && remoteStock.length) {
+        STOCK = remoteStock;
+        try { localStorage.setItem(stockKey(), JSON.stringify(STOCK)); } catch (e) {}
+      }
+    } catch (err) {
+      if (Remote.isMissingTable(err)) stockCloud = false;
+    }
+  }
   const persistStock = () => { try { localStorage.setItem(stockKey(), JSON.stringify(STOCK)); } catch (e) {} };
   const lastSix = () => [5, 4, 3, 2, 1, 0].map(i => shiftMonth(period, -i));
   const stats = k => computeStats(D, k);
@@ -149,6 +161,15 @@
   let reportMode = 'month';  // 'month' | 'all'
   let editing = null;       // { kind: 'sale'|'expense'|'inv'|'loan'|'stock', id }
   let viewingBill = null;   // id of the saved bill shown as a printable sheet (null = form)
+  let scanPreview = '';     // data URL preview of uploaded bill/stock photo
+  let scanBase64 = '';      // compressed base64 payload without data URI prefix
+  let scanMime = 'image/jpeg';
+  let scanItems = [];       // [{ item_name, quantity, price }]
+  let scanLoading = false;
+  let scanError = '';
+  let scanMissingKey = false;
+  let scanSuccess = '';
+  let scanSaving = false;
 
   const monthPicker = () => `<div class="head-actions"><input type="month" id="period" value="${period}" aria-label="Choose month"></div>`;
   const pageHead = (title, sub, extra = '') => `
@@ -828,7 +849,7 @@
       return '<span class="badge b-good">In stock</span>';
     };
     return `
-      ${pageHead('Stock', 'Track shop inventory, buy/sell prices, and low-stock alerts', '')}
+      ${pageHead('Stock', 'Track shop inventory, buy/sell prices, and low-stock alerts', `<div class="head-actions"><a class="btn sm" href="#scanner">Scan Bill</a></div>`)}
       <div class="kpis kpis-4">
         ${kpi('Total items', totalItems, `${STOCK.reduce((s, x) => s + (Number(x.qty) || 0), 0)} units on shelf`, '', 'k-blue')}
         ${kpi('Stock value', money(stockValue), 'At purchase cost', '', 'k-teal')}
@@ -889,6 +910,159 @@
           </div>
         </div>
       </div>`;
+  }
+
+  /* ---------- SMART BILL / STOCK SCANNER (Gemini Vision + Editable Table + Supabase) ---------- */
+  function compressImageFile(file) {
+    return new Promise((resolve, reject) => {
+      if (!file || !/^image\//i.test(file.type || '')) {
+        return reject(new Error('Please choose a valid image file (JPG, PNG, or WEBP).'));
+      }
+      const reader = new FileReader();
+      reader.onerror = () => reject(new Error('Could not read the selected image.'));
+      reader.onload = () => {
+        const rawUrl = String(reader.result || '');
+        const img = new Image();
+        img.onerror = () => reject(new Error('Could not decode the selected image.'));
+        img.onload = () => {
+          const maxW = 1600;
+          const scale = img.width > maxW ? maxW / img.width : 1;
+          const w = Math.max(1, Math.round(img.width * scale));
+          const h = Math.max(1, Math.round(img.height * scale));
+          const canvas = document.createElement('canvas');
+          canvas.width = w;
+          canvas.height = h;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, w, h);
+          const dataUrl = canvas.toDataURL('image/jpeg', 0.85);
+          const base64 = dataUrl.replace(/^data:image\/jpeg;base64,/, '');
+          resolve({ dataUrl, base64, mimeType: 'image/jpeg' });
+        };
+        img.src = rawUrl;
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  function scanTotalValue() {
+    return scanItems.reduce((s, r) => s + (Number(r.quantity) || 0) * (Number(r.price) || 0), 0);
+  }
+
+  function updateScanTotalDom() {
+    const el = $('#scan-total-val');
+    if (el) el.textContent = money(scanTotalValue());
+    const cnt = $('#scan-count-val');
+    if (cnt) cnt.textContent = `${scanItems.length} item${scanItems.length === 1 ? '' : 's'}`;
+  }
+
+  function renderScanner() {
+    const total = scanTotalValue();
+    return `
+      ${pageHead('Smart Bill Scanner', 'Snap a bill or slip photo — AI extracts items so you can review & save to Stock', `<div class="head-actions"><a class="btn ghost sm" href="#stock">Open Stock</a></div>`)}
+      <div class="card scan-card">
+        <div class="scan-drop ${scanPreview ? 'has-preview' : ''}">
+          ${scanPreview ? `
+            <div class="scan-preview-wrap">
+              <img class="scan-preview" src="${scanPreview}" alt="Uploaded bill preview">
+              <div class="scan-actions">
+                <button class="btn" data-act="scan-run" type="button" ${scanLoading ? 'disabled' : ''}>${scanLoading ? 'Scanning…' : 'Scan with AI'}</button>
+                <label class="btn ghost file-btn">Change Photo<input id="scan-file-gal" type="file" accept="image/*" hidden></label>
+                <button class="btn ghost" data-act="scan-clear" type="button" ${scanLoading ? 'disabled' : ''}>Clear</button>
+              </div>
+            </div>
+          ` : `
+            <div class="scan-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+            </div>
+            <h3>Upload bill, receipt or handwritten slip</h3>
+            <p class="small muted">Take a clear photo using your phone camera or pick an image from your gallery. AI reads item name, quantity, and price automatically.</p>
+            <div class="scan-actions">
+              <label class="btn file-btn">Take Photo<input id="scan-file-cam" type="file" accept="image/*" capture="environment" hidden></label>
+              <label class="btn ghost file-btn">Choose from Gallery<input id="scan-file-gal" type="file" accept="image/*" hidden></label>
+              <button class="btn ghost" data-act="scan-sample" type="button">Try sample scan</button>
+            </div>
+          `}
+        </div>
+
+        ${scanLoading ? `
+          <div class="scan-loading" role="status" aria-live="polite">
+            <span class="scan-spinner" aria-hidden="true"></span>
+            <div>
+              <b>Analyzing image with Gemini Vision…</b>
+              <div class="small muted">Extracting item names, quantities, and prices into an editable table.</div>
+            </div>
+          </div>
+        ` : ''}
+
+        ${scanError ? `
+          <div class="scan-banner err" role="alert">
+            <div>
+              <b>${scanMissingKey ? 'Gemini API key required' : 'Scan failed'}</b>
+              <div class="small">${esc(scanError)}</div>
+              ${scanMissingKey ? `<div class="small muted" style="margin-top:4px">Add <code>GEMINI_API_KEY</code> in Vercel Project Settings → Environment Variables and redeploy. Meanwhile, try the sample scan or add rows manually below.</div>` : ''}
+            </div>
+            <div class="scan-banner-btns">
+              <button class="btn sm ghost" data-act="scan-sample" type="button">Try sample scan</button>
+              <button class="btn sm ghost" data-act="scan-add-row" type="button">+ Add row</button>
+            </div>
+          </div>
+        ` : ''}
+
+        ${scanSuccess ? `
+          <div class="scan-banner ok" role="status">
+            <div><b>Saved successfully ✓</b> <span class="small">${esc(scanSuccess)}</span></div>
+            <a class="btn sm" href="#stock">Open Stock</a>
+          </div>
+        ` : ''}
+      </div>
+
+      ${scanItems.length ? `
+        <div class="card scan-review">
+          <div class="card-head">
+            <div>
+              <h3>Review extracted items</h3>
+              <p class="small muted" style="margin:2px 0 0">Nothing is saved yet. Edit any name, quantity, or price, delete wrong lines, or add missing rows.</p>
+            </div>
+            <span class="badge b-info" id="scan-count-val">${scanItems.length} item${scanItems.length === 1 ? '' : 's'}</span>
+          </div>
+          <div class="table-wrap">
+            <table class="scan-table">
+              <thead>
+                <tr>
+                  <th>Item name</th>
+                  <th class="num" style="width:110px">Quantity</th>
+                  <th class="num" style="width:130px">Price (₹)</th>
+                  <th style="width:52px"></th>
+                </tr>
+              </thead>
+              <tbody>
+                ${scanItems.map((it, idx) => `
+                  <tr>
+                    <td><input type="text" data-scan-idx="${idx}" data-scan-field="item_name" value="${esc(it.item_name || '')}" placeholder="Item name" aria-label="Item name"></td>
+                    <td class="num"><input type="number" min="0" step="any" data-scan-idx="${idx}" data-scan-field="quantity" value="${it.quantity === '' ? '' : Number(it.quantity) || 0}" aria-label="Quantity"></td>
+                    <td class="num"><input type="number" min="0" step="any" data-scan-idx="${idx}" data-scan-field="price" value="${it.price === '' ? '' : Number(it.price) || 0}" aria-label="Price"></td>
+                    <td class="num"><button class="btn ghost sm" data-act="scan-del-row" data-idx="${idx}" type="button" aria-label="Delete row">×</button></td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
+          <div class="scan-summary">
+            <button class="btn ghost sm" data-act="scan-add-row" type="button">+ Add item</button>
+            <div class="scan-total">Estimated bill total: <b id="scan-total-val">${money(total)}</b></div>
+          </div>
+          <div class="scan-save-bar">
+            <button class="btn" data-act="scan-save-db" type="button" ${scanSaving ? 'disabled' : ''}>${scanSaving ? 'Saving…' : 'Save to Database'}</button>
+            <span class="small muted">${cloud && stockCloud ? 'Saves to Supabase Stock table & updates existing quantities.' : 'Saves to browser Stock & syncs to Supabase once the stock table is created.'}</span>
+          </div>
+        </div>
+      ` : `
+        <div class="card scan-review-empty">
+          <div class="small muted">Extracted rows will appear here for review before saving to your stock.</div>
+          <button class="btn ghost sm" data-act="scan-add-row" type="button">+ Add row manually</button>
+        </div>
+      `}
+    `;
   }
 
   /* ---------- PARTIES (Customers & Suppliers Directory) ---------- */
@@ -1151,7 +1325,7 @@
       : `Loss on this sale: −${money(Math.abs(profit))} (${pct}% margin)`;
   }
 
-  const PAGES = { overview: renderOverview, profit: renderProfit, loss: renderLoss, investment: renderInvestment, lend: renderLend, bill: renderBillPage, stock: renderStock, parties: renderParties, reports: renderReports, settings: renderSettings };
+  const PAGES = { overview: renderOverview, profit: renderProfit, loss: renderLoss, investment: renderInvestment, lend: renderLend, bill: renderBillPage, stock: renderStock, scanner: renderScanner, parties: renderParties, reports: renderReports, settings: renderSettings };
 
   /* ---------- shell ---------- */
   function paintShell() {
@@ -1205,6 +1379,15 @@
 
   /* ---------- events ---------- */
   document.addEventListener('input', e => {
+    if (e.target.dataset && e.target.dataset.scanField != null) {
+      const idx = Number(e.target.dataset.scanIdx);
+      const field = e.target.dataset.scanField;
+      if (scanItems[idx]) {
+        scanItems[idx][field] = field === 'item_name' ? e.target.value : (e.target.value === '' ? 0 : Math.max(0, Number(e.target.value) || 0));
+        updateScanTotalDom();
+      }
+      return;
+    }
     if (e.target.name === 'item-name') {
       const m = findStockByName(e.target.value);
       const tr = e.target.closest('tr');
@@ -1238,7 +1421,23 @@
     }
   });
 
-  document.addEventListener('change', e => {
+  document.addEventListener('change', async e => {
+    if ((e.target.id === 'scan-file-cam' || e.target.id === 'scan-file-gal') && e.target.files && e.target.files[0]) {
+      const file = e.target.files[0];
+      e.target.value = '';
+      scanError = ''; scanMissingKey = false; scanSuccess = '';
+      try {
+        const res = await compressImageFile(file);
+        scanPreview = res.dataUrl;
+        scanBase64 = res.base64;
+        scanMime = res.mimeType;
+        route({ keepScroll: true });
+      } catch (err) {
+        scanError = err.message || 'Could not load image.';
+        route({ keepScroll: true });
+      }
+      return;
+    }
     if (e.target.id === 'period' && /^\d{4}-\d{2}$/.test(e.target.value)) { period = e.target.value; route(); }
     if (e.target.closest && e.target.closest('form[data-form="bill"]')) recomputeBill();
     const cf = e.target.dataset && e.target.dataset.catFilter;
@@ -1323,6 +1522,127 @@
     }
     else if (act === 'stock-low-toggle') {
       stockLowOnly = !stockLowOnly;
+      route({ keepScroll: true });
+    }
+    else if (act === 'scan-clear') {
+      scanPreview = ''; scanBase64 = ''; scanError = ''; scanMissingKey = false; scanSuccess = ''; scanLoading = false;
+      route({ keepScroll: true });
+    }
+    else if (act === 'scan-sample') {
+      scanError = ''; scanMissingKey = false; scanSuccess = '';
+      scanItems = [
+        { item_name: 'Basmati Rice 5kg', quantity: 4, price: 380 },
+        { item_name: 'Cooking Oil 1L', quantity: 10, price: 132 },
+        { item_name: 'Sugar 1kg', quantity: 12, price: 44 },
+        { item_name: 'Tea Powder 500g', quantity: 6, price: 190 }
+      ];
+      toast('Sample items loaded — edit or save to Stock');
+      route({ keepScroll: true });
+    }
+    else if (act === 'scan-add-row') {
+      scanSuccess = '';
+      scanItems.push({ item_name: '', quantity: 1, price: 0 });
+      route({ keepScroll: true });
+      const rows = $$('input[data-scan-field="item_name"]');
+      if (rows.length) rows[rows.length - 1].focus();
+    }
+    else if (act === 'scan-del-row') {
+      const idx = Number(el.dataset.idx);
+      if (!Number.isNaN(idx) && idx >= 0 && idx < scanItems.length) {
+        scanItems.splice(idx, 1);
+        route({ keepScroll: true });
+      }
+    }
+    else if (act === 'scan-run') {
+      if (!scanBase64 || scanLoading) return;
+      scanLoading = true; scanError = ''; scanMissingKey = false; scanSuccess = '';
+      route({ keepScroll: true });
+      try {
+        const res = await fetch('/api/scan-bill', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ imageBase64: scanBase64, mimeType: scanMime })
+        });
+        let data = {};
+        try { data = await res.json(); } catch (err) { data = {}; }
+        if (!res.ok) {
+          scanMissingKey = data.code === 'MISSING_GEMINI_KEY';
+          throw new Error(data.error || `Server error (${res.status})`);
+        }
+        const items = Array.isArray(data.items) ? data.items : [];
+        if (!items.length) {
+          scanError = 'No items were detected in this image. Try a clearer photo or add rows manually.';
+        } else {
+          scanItems = items.map(it => ({
+            item_name: String(it.item_name || '').trim(),
+            quantity: Math.max(0, Number(it.quantity) || 0),
+            price: Math.max(0, Number(it.price) || 0)
+          }));
+          toast(`Extracted ${scanItems.length} item${scanItems.length === 1 ? '' : 's'} — please review before saving`);
+        }
+      } catch (err) {
+        scanError = err.message || 'Could not reach /api/scan-bill.';
+      } finally {
+        scanLoading = false;
+        route({ keepScroll: true });
+      }
+    }
+    else if (act === 'scan-save-db') {
+      if (scanSaving) return;
+      const valid = scanItems
+        .map(it => ({
+          item_name: String(it.item_name || '').trim(),
+          quantity: Math.max(0, Number(it.quantity) || 0),
+          price: Math.max(0, Number(it.price) || 0)
+        }))
+        .filter(it => it.item_name);
+      if (!valid.length) return toast('Enter at least one item name before saving.');
+      scanSaving = true; scanError = ''; scanSuccess = '';
+      route({ keepScroll: true });
+      const changed = [];
+      let addedCount = 0, updatedCount = 0;
+      valid.forEach(row => {
+        const existing = findStockByName(row.item_name);
+        if (existing) {
+          existing.qty = (Number(existing.qty) || 0) + row.quantity;
+          if (row.price > 0) {
+            existing.buyPrice = row.price;
+            if (!(Number(existing.sellPrice) > 0)) existing.sellPrice = row.price;
+          }
+          changed.push(existing);
+          updatedCount++;
+        } else {
+          const item = {
+            id: uid(), name: row.item_name, category: 'Scanned',
+            unit: 'pcs', qty: row.quantity, minQty: 5,
+            buyPrice: row.price, sellPrice: row.price
+          };
+          STOCK.push(item);
+          changed.push(item);
+          addedCount++;
+        }
+      });
+      persistStock();
+      let cloudMsg = '';
+      if (cloud && stockCloud && typeof Remote.upsertStock === 'function') {
+        try {
+          await Remote.upsertStock(changed);
+          cloudMsg = ' Saved to Supabase & this device.';
+        } catch (err) {
+          if (Remote.isMissingTable(err)) {
+            stockCloud = false;
+            cloudMsg = ' Saved to Stock locally (run supabase/schema.sql to enable Supabase sync).';
+          } else {
+            cloudMsg = ' Saved locally — cloud sync failed: ' + (err.message || 'check connection');
+          }
+        }
+      } else {
+        cloudMsg = ' Saved to your Stock list.';
+      }
+      scanSaving = false;
+      scanItems = [];
+      scanSuccess = `${addedCount} new added, ${updatedCount} updated.${cloudMsg}`;
+      toast('Stock updated ✓');
       route({ keepScroll: true });
     }
     else if (act === 'party-filter') {

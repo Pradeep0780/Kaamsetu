@@ -807,7 +807,94 @@ footer{background:#fff}
   ::-webkit-scrollbar-thumb{background:#cbd5e1;border-radius:999px;border:2px solid var(--cream)}
   ::-webkit-scrollbar-thumb:hover{background:#94a3b8}
 }
+/* Smart Bill / Stock Scanner */
+.scan-card{margin-bottom:18px}
+.scan-drop{
+  border:2px dashed #cbd5e1;
+  border-radius:16px;
+  padding:28px 20px;
+  text-align:center;
+  background:linear-gradient(180deg,#f8fafc 0%,#f1f5f9 100%);
+  transition:border-color .18s ease,background .18s ease;
+}
+.scan-drop:hover{border-color:#059669;background:linear-gradient(180deg,#ecfdf5 0%,#f8fafc 100%)}
+.scan-drop.has-preview{padding:18px;border-style:solid;border-color:var(--line);background:#ffffff}
+.scan-icon{
+  width:56px;height:56px;margin:0 auto 12px;
+  display:grid;place-items:center;
+  border-radius:16px;
+  background:rgba(5,150,105,.12);
+  color:#059669;
+}
+.scan-drop h3{margin:0 0 6px;font-size:18px}
+.scan-drop p{max-width:520px;margin:0 auto 16px}
+.scan-preview-wrap{display:flex;flex-direction:column;align-items:center;gap:14px}
+.scan-preview{
+  max-width:100%;max-height:360px;width:auto;
+  border-radius:12px;
+  border:1px solid var(--line);
+  box-shadow:0 8px 24px rgba(15,23,42,.08);
+  object-fit:contain;
+}
+.scan-actions{display:flex;flex-wrap:wrap;gap:10px;justify-content:center}
+.scan-loading{
+  margin-top:16px;
+  display:flex;align-items:center;gap:14px;
+  padding:14px 16px;
+  border-radius:14px;
+  border:1px solid #a7f3d0;
+  background:#ecfdf5;
+  color:#065f46;
+}
+.scan-spinner{
+  width:22px;height:22px;flex:0 0 22px;
+  border-radius:50%;
+  border:3px solid rgba(5,150,105,.25);
+  border-top-color:#059669;
+  animation:scanSpin .8s linear infinite;
+}
+@keyframes scanSpin{to{transform:rotate(360deg)}}
+.scan-banner{
+  margin-top:16px;
+  display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;
+  padding:14px 16px;
+  border-radius:14px;
+  border:1px solid var(--line);
+}
+.scan-banner.err{background:#fef2f2;border-color:#fecaca;color:#991b1b}
+.scan-banner.ok{background:#ecfdf5;border-color:#a7f3d0;color:#065f46}
+.scan-banner code{background:rgba(15,23,42,.08);padding:1px 5px;border-radius:5px;font-size:12px}
+.scan-banner-btns{display:flex;gap:8px;flex-wrap:wrap}
+.scan-table input{
+  width:100%;
+  padding:8px 10px;
+  border:1px solid var(--line);
+  border-radius:10px;
+  font:inherit;
+  background:#fff;
+}
+.scan-table td.num input{text-align:right;font-variant-numeric:tabular-nums}
+.scan-table input:focus{outline:none;border-color:#059669;box-shadow:0 0 0 3px rgba(5,150,105,.12)}
+.scan-summary{
+  margin-top:14px;padding-top:14px;
+  border-top:1px solid var(--line);
+  display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;
+}
+.scan-total{font-size:15px;color:var(--ink)}
+.scan-save-bar{
+  margin-top:14px;
+  display:flex;align-items:center;gap:14px;flex-wrap:wrap;
+}
+.scan-review-empty{
+  display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;
+}
+@media (max-width:640px){
+  .scan-drop{padding:22px 14px}
+  .scan-actions .btn{width:100%;justify-content:center}
+  .scan-save-bar .btn{width:100%;justify-content:center}
+}
+
 @media (prefers-reduced-motion:reduce){
-  #view,.ledger,.metric,.kpi,.btn,.modal,.sidebar{animation:none!important;transition:none!important}
+  #view,.ledger,.metric,.kpi,.btn,.modal,.sidebar,.scan-spinner{animation:none!important;transition:none!important}
 }
 

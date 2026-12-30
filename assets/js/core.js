@@ -238,10 +238,29 @@
       if (rows.length) { const { error } = await c.from('bills').upsert(rows); if (error) throw error; }
       if (removed.length) { const { error } = await c.from('bills').delete().in('id', removed); if (error) throw error; }
     },
-    // True when the error smells like "table does not exist yet" — bills then stay browser-local.
+    // True when the error smells like "table does not exist yet" — bills/stock then stay browser-local.
     isMissingTable(err) {
       const msg = String((err && (err.message || err.code || err)) || '');
-      return /42P01|does not exist|relation .* bills/i.test(msg);
+      return /42P01|does not exist|relation .* (bills|stock)/i.test(msg);
+    },
+    async loadStock() {
+      const { data, error } = await sb().from('stock').select('*').order('name', { ascending: true });
+      if (error) throw error;
+      return (data || []).map(r => ({
+        id: r.id, name: r.name || '', category: r.category || 'General',
+        qty: num(r.qty), unit: r.unit || 'pcs',
+        buyPrice: num(r.buy_price), sellPrice: num(r.sell_price), minQty: num(r.min_qty)
+      }));
+    },
+    async upsertStock(rows) {
+      if (!rows || !rows.length) return;
+      const payload = rows.map(s => ({
+        id: s.id, name: s.name, category: s.category || 'General',
+        qty: num(s.qty), unit: s.unit || 'pcs',
+        buy_price: num(s.buyPrice), sell_price: num(s.sellPrice), min_qty: num(s.minQty)
+      }));
+      const { error } = await sb().from('stock').upsert(payload);
+      if (error) throw error;
     },
     async push(prev, next) {
       const c = sb();

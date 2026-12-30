@@ -114,3 +114,25 @@ create index if not exists bills_user_date on bills (user_id, date);
 alter table bills enable row level security;
 drop policy if exists bills_owner on bills;
 create policy bills_owner on bills for all using (user_id = auth.uid()) with check (user_id = auth.uid());
+
+-- ---------- stock (OPTIONAL — enables cloud sync for Stock & Smart Bill Scanner) ----------
+-- The app works without this table: stock stays in the browser (localStorage).
+-- Run this once in the Supabase SQL editor to save scanned & manual stock to the cloud.
+create table if not exists stock (
+  id          text primary key,
+  user_id     uuid not null default auth.uid() references auth.users(id) on delete cascade,
+  name        text not null,
+  category    text not null default 'General',
+  qty         numeric not null default 0,
+  unit        text not null default 'pcs',
+  buy_price   numeric not null default 0,
+  sell_price  numeric not null default 0,
+  min_qty     numeric not null default 5,
+  created_at  timestamptz not null default now()
+);
+
+create index if not exists stock_user_name on stock (user_id, name);
+
+alter table stock enable row level security;
+drop policy if exists stock_owner on stock;
+create policy stock_owner on stock for all using (user_id = auth.uid()) with check (user_id = auth.uid());

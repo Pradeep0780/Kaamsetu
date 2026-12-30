@@ -538,11 +538,42 @@
     "Credit Aging": "उधार अवधि (Aging)",
     "0–30 days": "0–30 दिन",
     "31–60 days": "31–60 दिन",
-    "60+ days": "60+ दिन"
+    "60+ days": "60+ दिन",
+
+    // Smart Bill / Stock Scanner
+    "Scan Bill": "बिल स्कैन करें",
+    "Smart Bill Scanner": "स्मार्ट बिल स्कैनर",
+    "Snap a bill or slip photo — AI extracts items so you can review & save to Stock": "बिल या पर्ची की फोटो खींचें — AI सामान निकालेगा, जाँच कर स्टॉक में सेव करें",
+    "Open Stock": "स्टॉक खोलें",
+    "Upload bill, receipt or handwritten slip": "बिल, रसीद या हाथ से लिखी पर्ची अपलोड करें",
+    "Take a clear photo using your phone camera or pick an image from your gallery. AI reads item name, quantity, and price automatically.": "फोन के कैमरे से साफ फोटो खींचें या गैलरी से चुनें। AI नाम, मात्रा और कीमत अपने आप पढ़ लेगा।",
+    "Take Photo": "फोटो खींचें",
+    "Choose from Gallery": "गैलरी से चुनें",
+    "Change Photo": "फोटो बदलें",
+    "Try sample scan": "सैंपल स्कैन आज़माएँ",
+    "Scan with AI": "AI से स्कैन करें",
+    "Scanning…": "स्कैन हो रहा है…",
+    "Clear": "हटाएँ",
+    "Analyzing image with Gemini Vision…": "Gemini Vision से फोटो जाँची जा रही है…",
+    "Extracting item names, quantities, and prices into an editable table.": "सामान का नाम, मात्रा और कीमत एडिटेबल टेबल में निकाले जा रहे हैं।",
+    "Review extracted items": "निकाले गए सामान की जाँच करें",
+    "Nothing is saved yet. Edit any name, quantity, or price, delete wrong lines, or add missing rows.": "अभी कुछ भी सेव नहीं हुआ है। नाम, मात्रा या कीमत सुधारें, गलत लाइन हटाएँ या नया सामान जोड़ें।",
+    "Quantity": "मात्रा",
+    "Price (₹)": "कीमत (₹)",
+    "+ Add row": "+ नई लाइन",
+    "+ Add row manually": "+ खुद से सामान जोड़ें",
+    "Estimated bill total:": "अनुमानित बिल कुल:",
+    "Save to Database": "डेटाबेस में सेव करें",
+    "Saving…": "सेव हो रहा है…",
+    "Saved successfully ✓": "सफलतापूर्वक सेव हो गया ✓",
+    "Gemini API key required": "Gemini API कुंजी आवश्यक है",
+    "Scan failed": "स्कैन विफल हुआ",
+    "Stock updated ✓": "स्टॉक अपडेट हो गया ✓",
+    "Extracted rows will appear here for review before saving to your stock.": "स्टॉक में सेव करने से पहले निकाले गए सामान यहाँ दिखेंगे।"
   };
 
   /* ---------- regex rules for interpolated strings ---------- */
-  const PFX = { Profit: "मुनाफ़ा", Loss: "नुकसान", Investment: "निवेश", Lend: "उधार", Overview: "सारांश", Settings: "सेटिंग्स", Bill: "बिल", Stock: "स्टॉक", Parties: "पार्टी", Reports: "रिपोर्ट" };
+  const PFX = { Profit: "मुनाफ़ा", Loss: "नुकसान", Investment: "निवेश", Lend: "उधार", Overview: "सारांश", Settings: "सेटिंग्स", Bill: "बिल", Stock: "स्टॉक", "Scan Bill": "बिल स्कैन करें", Parties: "पार्टी", Reports: "रिपोर्ट" };
   const RULES = [
     [/^([▲▼] \d+%) vs (.+)$/, "$1 बनाम $2"],
     [/^Same as (.+)$/, "$1 जैसा ही"],
