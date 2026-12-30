@@ -134,11 +134,7 @@
   let editing = null;       // { kind: 'sale'|'expense'|'inv'|'loan'|'stock', id }
   let viewingBill = null;   // id of the saved bill shown as a printable sheet (null = form)
 
-  const monthPicker = () => `<div class="head-actions month-nav">
-    <button class="btn ghost sm month-step" data-act="prev-month" type="button" aria-label="Previous month">‹</button>
-    <input type="month" id="period" value="${period}" aria-label="Choose month">
-    <button class="btn ghost sm month-step" data-act="next-month" type="button" aria-label="Next month">›</button>
-  </div>`;
+  const monthPicker = () => `<div class="head-actions"><input type="month" id="period" value="${period}" aria-label="Choose month"></div>`;
   const pageHead = (title, sub, extra = '') => `
     <div class="page-head"><div><h2>${title}</h2><p class="muted" style="margin:4px 0 0">${sub}</p></div>${extra || monthPicker()}</div>`;
 
