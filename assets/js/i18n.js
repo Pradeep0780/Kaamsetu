@@ -643,11 +643,33 @@
     "Poster PNG downloaded ✓": "पोस्टर PNG डाउनलोड हो गया ✓",
     "Product added ✓": "सामान जुड़ गया ✓",
     "Service added ✓": "सेवा जुड़ गई ✓",
-    "App HTML downloaded ✓": "ऐप HTML डाउनलोड हो गया ✓"
+    "App HTML downloaded ✓": "ऐप HTML डाउनलोड हो गया ✓",
+
+    // Custom Website & Poster WhatsApp request
+    "Website & Poster": "वेबसाइट और पोस्टर",
+    "Fill how you want your website & poster — submit to send directly on WhatsApp": "बताएँ आपको कैसी वेबसाइट और पोस्टर चाहिए — सबमिट करते ही मैसेज व्हाट्सऐप पर जाएगा",
+    "Clear form": "फ़ॉर्म साफ़ करें",
+    "1. What do you want us to build?": "1. आप क्या बनवाना चाहते हैं?",
+    "Website + Poster": "वेबसाइट + पोस्टर",
+    "Both built for your shop": "आपकी दुकान के लिए दोनों",
+    "Website Only": "सिर्फ़ वेबसाइट",
+    "Online shop or booking page": "ऑनलाइन दुकान या बुकिंग पेज",
+    "Poster Only": "सिर्फ़ पोस्टर",
+    "Social media or print poster": "सोशल मीडिया या प्रिंट पोस्टर",
+    "2. Shop details": "2. दुकान की जानकारी",
+    "3. Business type & style": "3. बिज़नेस का प्रकार और स्टाइल",
+    "Preferred color theme": "पसंदीदा रंग थीम",
+    "Choose poster site / size": "पोस्टर की साइट / साइज चुनें",
+    "4. Tell us how you want it": "4. बताएँ आपको कैसा चाहिए",
+    "Submit & Send on WhatsApp": "सबमिट करें और व्हाट्सऐप पर भेजें",
+    "WhatsApp message preview": "व्हाट्सऐप मैसेज प्रिव्यू",
+    "Copy message": "मैसेज कॉपी करें",
+    "Request message copied ✓": "मैसेज कॉपी हो गया ✓",
+    "Opening WhatsApp with your request ✓": "आपका ऑर्डर लेकर व्हाट्सऐप खुल रहा है ✓"
   };
 
   /* ---------- regex rules for interpolated strings ---------- */
-  const PFX = { Profit: "मुनाफ़ा", Loss: "नुकसान", Investment: "निवेश", Lend: "उधार", Overview: "सारांश", Settings: "सेटिंग्स", Bill: "बिल", Stock: "स्टॉक", "Scan Bill": "बिल स्कैन करें", "Shop Builder": "शॉप बिल्डर", Parties: "पार्टी", Reports: "रिपोर्ट" };
+  const PFX = { Profit: "मुनाफ़ा", Loss: "नुकसान", Investment: "निवेश", Lend: "उधार", Overview: "सारांश", Settings: "सेटिंग्स", Bill: "बिल", Stock: "स्टॉक", "Scan Bill": "बिल स्कैन करें", "Shop Builder": "शॉप बिल्डर", "Website & Poster": "वेबसाइट और पोस्टर", Parties: "पार्टी", Reports: "रिपोर्ट" };
   const RULES = [
     [/^([▲▼] \d+%) vs (.+)$/, "$1 बनाम $2"],
     [/^Same as (.+)$/, "$1 जैसा ही"],

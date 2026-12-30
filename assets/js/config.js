@@ -15,5 +15,6 @@
 window.KAAMSETU_CONFIG = {
   APP_NAME: "KAAMSETU",
   SUPABASE_URL: "https://tjuqkztnlyvydbhfikxe.supabase.co",
-  SUPABASE_ANON_KEY: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InRqdXFrenRubHl2eWRiaGZpa3hlIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTgzNjE5NzUsImV4cCI6MjExMzkzNzk3NX0.hKlW2im1ySxJ4-n3XkVxZWwb7vSEjXDinY_NhG2wIi4"
+  SUPABASE_ANON_KEY: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InRqdXFrenRubHl2eWRiaGZpa3hlIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTgzNjE5NzUsImV4cCI6MjExMzkzNzk3NX0.hKlW2im1ySxJ4-n3XkVxZWwb7vSEjXDinY_NhG2wIi4",
+  ADMIN_WHATSAPP: "" // Add your WhatsApp number with country code, e.g. "919876543210"
 };

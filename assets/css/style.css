@@ -945,12 +945,21 @@ footer{background:#fff}
 .bld-frame-wrap.mobile iframe{width:340px;max-width:100%}
 .bld-frame-wrap.desktop iframe{width:100%}
 .bld-export-bar{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}
+.req-need-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.req-wa-box{
+  margin:0;padding:14px;border-radius:14px;
+  border:1px solid #bbf7d0;background:#f0fdf4;color:#14532d;
+  font-family:inherit;font-size:13px;line-height:1.5;
+  white-space:pre-wrap;word-break:break-word;
+  max-height:540px;overflow:auto;
+}
+.req-submit-bar{padding:4px 0 8px}
 @media (max-width:1024px){
   .bld-layout{grid-template-columns:1fr}
   .bld-preview-col{position:static}
 }
 @media (max-width:640px){
-  .bld-mode-grid,.bld-style-grid{grid-template-columns:1fr}
+  .req-need-grid,.bld-mode-grid,.bld-style-grid,.bld-fmt-grid{grid-template-columns:1fr}
   .bld-export-bar .btn{width:100%;justify-content:center}
   .scan-drop{padding:22px 14px}
   .scan-actions .btn{width:100%;justify-content:center}

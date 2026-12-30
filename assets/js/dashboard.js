@@ -172,23 +172,18 @@
   let scanSaving = false;
   let scanTarget = 'stock'; // 'stock' | 'profit' | 'loss' | 'investment' | 'lend' | 'bill'
 
-  /* ---------- shop app builder state (browser-local) ---------- */
-  const builderKey = () => 'kaamsetu:builder:' + user.id;
+  /* ---------- custom website & poster request state (browser-local) ---------- */
+  const reqKey = () => 'kaamsetu:req:' + user.id;
   const KSB = window.KS_BUILDER;
-  const loadBuilder = () => {
+  const loadReq = () => {
     try {
-      const raw = JSON.parse(localStorage.getItem(builderKey()));
-      if (raw && typeof raw === 'object') return Object.assign(KSB.defaultConfig(user.shop), raw);
+      const raw = JSON.parse(localStorage.getItem(reqKey()));
+      if (raw && typeof raw === 'object') return Object.assign(KSB.defaultRequest(user), raw);
     } catch (e) {}
-    return user.provider === 'guest' ? KSB.sampleConfig('sell') : KSB.defaultConfig(user.shop);
+    return KSB.defaultRequest(user);
   };
-  let BUILDER = KSB ? loadBuilder() : { shopName: user.shop || '', mode: 'sell', theme: 'emerald', uiStyle: 'modern', photos: [], items: [] };
-  let builderPreviewMode = 'mobile'; // 'mobile' | 'desktop'
-  let builderPreviewTab = 'app';     // 'app' | 'poster'
-  let builderPosterFormat = 'square'; // 'square' | 'story' | 'banner'
-  let builderPosterStyle = 'bold';    // 'bold' | 'clean'
-  let builderIconPick = null;        // currently selected icon for the "add item" form
-  const persistBuilder = () => { try { localStorage.setItem(builderKey(), JSON.stringify(BUILDER)); } catch (e) {} };
+  let REQ = KSB ? loadReq() : { need: 'both', shopName: user.shop || '', ownerName: user.name || '', phone: '', mode: 'sell', theme: 'emerald', uiStyle: 'modern', posterFormat: 'square' };
+  const persistReq = () => { try { localStorage.setItem(reqKey(), JSON.stringify(REQ)); } catch (e) {} };
 
   const SCAN_TARGETS = [
     { key: 'stock', label: 'Stock', hash: '#stock' },
@@ -1106,171 +1101,127 @@
     `;
   }
 
-  /* ---------- SHOP APP BUILDER (Turn any shop into a live standalone app/website) ---------- */
-  function refreshBuilderPreview() {
-    const frame = $('#bld-preview-frame');
-    if (frame && KSB) frame.srcdoc = KSB.generateAppHtml(BUILDER);
-    const canvas = $('#bld-poster-canvas');
-    if (canvas && KSB && typeof KSB.renderPoster === 'function') {
-      KSB.renderPoster(canvas, BUILDER, { format: builderPosterFormat, style: builderPosterStyle });
-    }
-  }
-
+  /* ---------- CUSTOM WEBSITE & POSTER REQUEST (Sends details to owner's WhatsApp) ---------- */
   function renderBuilder() {
-    if (!KSB) return `<div class="card"><div class="empty">Builder module unavailable.</div></div>`;
-    const isService = BUILDER.mode === 'service';
-    const iconList = isService ? KSB.SERV_ICONS : KSB.SELL_ICONS;
-    if (!builderIconPick || !iconList.includes(builderIconPick)) builderIconPick = iconList[0];
-    const items = Array.isArray(BUILDER.items) ? BUILDER.items : [];
-    const photos = Array.isArray(BUILDER.photos) ? BUILDER.photos : [];
+    if (!KSB) return `<div class="card"><div class="empty">Request form unavailable.</div></div>`;
+    const isService = REQ.mode === 'service';
+    const showPoster = REQ.need !== 'website';
+    const msgPreview = KSB.buildRequestMessage(REQ);
     return `
-      ${pageHead('Shop Builder', 'Upload shop photos, choose Selling or Service type, pick your UI color — instantly get a live app', `
+      ${pageHead('Website & Poster', 'Fill how you want your website & poster — submit to send directly on WhatsApp', `
         <div class="head-actions">
-          <button class="btn ghost sm" data-act="bld-sample" data-val="sell" type="button">Kirana demo</button>
-          <button class="btn ghost sm" data-act="bld-sample" data-val="service" type="button">Salon demo</button>
+          <button class="btn ghost sm" data-act="req-reset" type="button">Clear form</button>
         </div>`)}
       <div class="bld-layout">
-        <div class="stack">
+        <form class="stack" data-form="req-submit">
           <div class="card">
-            <div class="card-head"><h3>1. Shop details &amp; photos</h3></div>
-            <div class="grid2">
-              <div class="field"><label for="bld-name">Shop name</label><input id="bld-name" data-bld-field="shopName" value="${esc(BUILDER.shopName || '')}" placeholder="e.g. Royal Look Salon"></div>
-              <div class="field"><label for="bld-phone">WhatsApp / phone</label><input id="bld-phone" data-bld-field="phone" type="tel" value="${esc(BUILDER.phone || '')}" placeholder="9876543210"></div>
-            </div>
-            <div class="field"><label for="bld-tagline">Tagline / short intro</label><input id="bld-tagline" data-bld-field="tagline" value="${esc(BUILDER.tagline || '')}" placeholder="What makes your shop special?"></div>
-            <div class="grid2">
-              <div class="field"><label for="bld-addr">Address</label><input id="bld-addr" data-bld-field="address" value="${esc(BUILDER.address || '')}" placeholder="Market road, city"></div>
-              <div class="field"><label for="bld-hours">Opening hours</label><input id="bld-hours" data-bld-field="hours" value="${esc(BUILDER.hours || '')}" placeholder="9 AM – 9 PM"></div>
-            </div>
-            <div class="grid2">
-              <div class="field"><label for="bld-upi">UPI ID <span class="muted" style="font-weight:500">(optional · Pay button)</span></label><input id="bld-upi" data-bld-field="upiId" value="${esc(BUILDER.upiId || '')}" placeholder="myshop@upi"></div>
-              <div class="field"><label for="bld-offer">Offer banner <span class="muted" style="font-weight:500">(optional)</span></label><input id="bld-offer" data-bld-field="offer" value="${esc(BUILDER.offer || '')}" placeholder="e.g. Free delivery above ₹499"></div>
-            </div>
-            <div class="field" style="margin-bottom:8px">
-              <label>Shop photos <span class="muted" style="font-weight:500">(${photos.length}/4)</span></label>
-              <div class="bld-photo-row">
-                ${photos.map((src, i) => `<div class="bld-thumb"><img src="${src}" alt="Shop photo ${i + 1}"><button type="button" data-act="bld-del-photo" data-idx="${i}" aria-label="Remove photo">×</button></div>`).join('')}
-                ${photos.length < 4 ? `<label class="bld-upload-tile file-btn">+ Add photo<input id="bld-photo-input" type="file" accept="image/*" multiple hidden></label>` : ''}
-              </div>
+            <div class="card-head"><h3>1. What do you want us to build?</h3></div>
+            <div class="req-need-grid" role="group" aria-label="Order type">
+              <button class="bld-mode-card ${REQ.need === 'both' ? 'active' : ''}" data-act="req-need" data-val="both" type="button">
+                <span class="bld-mode-ico">🚀</span>
+                <b>Website + Poster</b>
+                <span class="small muted">Both built for your shop</span>
+              </button>
+              <button class="bld-mode-card ${REQ.need === 'website' ? 'active' : ''}" data-act="req-need" data-val="website" type="button">
+                <span class="bld-mode-ico">🌐</span>
+                <b>Website Only</b>
+                <span class="small muted">Online shop or booking page</span>
+              </button>
+              <button class="bld-mode-card ${REQ.need === 'poster' ? 'active' : ''}" data-act="req-need" data-val="poster" type="button">
+                <span class="bld-mode-ico">🖼️</span>
+                <b>Poster Only</b>
+                <span class="small muted">Social media or print poster</span>
+              </button>
             </div>
           </div>
 
           <div class="card">
-            <div class="card-head"><h3>2. What type of business?</h3></div>
+            <div class="card-head"><h3>2. Shop details</h3></div>
+            <div class="grid2">
+              <div class="field"><label for="req-shop">Shop name *</label><input id="req-shop" data-req-field="shopName" required value="${esc(REQ.shopName || '')}" placeholder="e.g. Royal Look Salon"></div>
+              <div class="field"><label for="req-owner">Owner name</label><input id="req-owner" data-req-field="ownerName" value="${esc(REQ.ownerName || '')}" placeholder="Your name"></div>
+            </div>
+            <div class="grid2">
+              <div class="field"><label for="req-phone">Your WhatsApp / phone *</label><input id="req-phone" data-req-field="phone" type="tel" required value="${esc(REQ.phone || '')}" placeholder="9876543210"></div>
+              <div class="field"><label for="req-hours">Opening hours</label><input id="req-hours" data-req-field="hours" value="${esc(REQ.hours || '')}" placeholder="9 AM – 9 PM"></div>
+            </div>
+            <div class="field"><label for="req-addr">Shop address</label><input id="req-addr" data-req-field="address" value="${esc(REQ.address || '')}" placeholder="Market road, city"></div>
+            <div class="grid2">
+              <div class="field"><label for="req-tagline">Tagline / short intro</label><input id="req-tagline" data-req-field="tagline" value="${esc(REQ.tagline || '')}" placeholder="What makes your shop special?"></div>
+              <div class="field"><label for="req-offer">Offer / headline <span class="muted" style="font-weight:500">(optional)</span></label><input id="req-offer" data-req-field="offer" value="${esc(REQ.offer || '')}" placeholder="e.g. 10% off this week"></div>
+            </div>
+            <div class="field" style="margin-bottom:0"><label for="req-upi">UPI ID <span class="muted" style="font-weight:500">(optional)</span></label><input id="req-upi" data-req-field="upiId" value="${esc(REQ.upiId || '')}" placeholder="myshop@upi"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><h3>3. Business type &amp; style</h3></div>
             <div class="bld-mode-grid">
-              <button class="bld-mode-card ${!isService ? 'active' : ''}" data-act="bld-mode" data-val="sell" type="button">
+              <button class="bld-mode-card ${!isService ? 'active' : ''}" data-act="req-mode" data-val="sell" type="button">
                 <span class="bld-mode-ico">🛍️</span>
                 <b>Selling Store</b>
-                <span class="small muted">Add products with icons, prices &amp; WhatsApp cart ordering</span>
+                <span class="small muted">Kirana, clothes, electronics, bakery…</span>
               </button>
-              <button class="bld-mode-card ${isService ? 'active' : ''}" data-act="bld-mode" data-val="service" type="button">
+              <button class="bld-mode-card ${isService ? 'active' : ''}" data-act="req-mode" data-val="service" type="button">
                 <span class="bld-mode-ico">✂️</span>
                 <b>Service Shop</b>
-                <span class="small muted">Salon, parlour, repair — list features, services &amp; booking</span>
+                <span class="small muted">Salon, parlour, repair, clinic…</span>
               </button>
             </div>
-            <div class="field" style="margin-top:14px;margin-bottom:0">
-              <label for="bld-features">${isService ? 'Shop features &amp; highlights' : 'Store highlights'} <span class="muted" style="font-weight:500">(comma-separated)</span></label>
-              <input id="bld-features" data-bld-field="features" value="${esc(BUILDER.features || '')}" placeholder="${isService ? 'AC Cabin, Home Service, Experienced Staff…' : 'Home Delivery, Best Price, Fresh Stock…'}">
-            </div>
-          </div>
-
-          <div class="card">
-            <div class="card-head">
-              <h3>3. ${isService ? 'Add services' : 'Add products / items'}</h3>
-              <span class="small muted">${items.length} added</span>
-            </div>
-            <form data-form="bld-add-item" class="bld-item-form">
-              <div class="bld-icon-picker" role="group" aria-label="Choose icon">
-                ${iconList.map(ico => `<button type="button" class="bld-ico-btn ${builderIconPick === ico ? 'active' : ''}" data-act="bld-pick-icon" data-val="${ico}">${ico}</button>`).join('')}
-              </div>
-              <div class="grid2">
-                <div class="field"><label for="bld-it-name">${isService ? 'Service name' : 'Item name'}</label><input id="bld-it-name" name="name" required placeholder="${isService ? 'e.g. Haircut' : 'e.g. Basmati Rice 5kg'}"></div>
-                <div class="field"><label for="bld-it-price">Price (₹)</label><input id="bld-it-price" name="price" type="number" min="0" step="1" required placeholder="0"></div>
-              </div>
-              <div class="grid2">
-                <div class="field" style="margin-bottom:0"><label for="bld-it-meta">${isService ? 'Duration / note' : 'Unit / size'}</label><input id="bld-it-meta" name="meta" placeholder="${isService ? 'e.g. 30 min' : 'e.g. 1kg, pack'}"></div>
-                <div class="field" style="margin-bottom:0;display:flex;align-items:flex-end"><button class="btn full" type="submit">${isService ? '+ Add service' : '+ Add product'}</button></div>
-              </div>
-            </form>
-            ${items.length ? `<div class="bld-items-list">
-              ${items.map((it, idx) => `<div class="bld-item-row">
-                <span class="bld-item-ico">${esc(it.icon || (isService ? '✂️' : '🛍️'))}</span>
-                <div class="bld-item-info"><b>${esc(it.name)}</b><span class="small muted">${money(it.price)}${it.meta ? ' · ' + esc(it.meta) : ''}</span></div>
-                <button class="btn ghost sm" data-act="bld-del-item" data-idx="${idx}" type="button" aria-label="Remove">×</button>
-              </div>`).join('')}
-            </div>` : `<div class="empty" style="margin-top:12px;padding:16px">Add your first ${isService ? 'service' : 'product'} above, or tap a demo button at the top.</div>`}
-          </div>
-
-          <div class="card">
-            <div class="card-head"><h3>4. Choose UI style &amp; color</h3></div>
-            <div class="field">
-              <label>Color theme</label>
+            <div class="field" style="margin-top:14px">
+              <label>Preferred color theme</label>
               <div class="bld-swatches">
-                ${KSB.THEMES.map(t => `<button type="button" class="bld-swatch ${BUILDER.theme === t.key ? 'active' : ''}" data-act="bld-theme" data-val="${t.key}">
+                ${KSB.THEMES.map(t => `<button type="button" class="bld-swatch ${REQ.theme === t.key ? 'active' : ''}" data-act="req-theme" data-val="${t.key}">
                   <i style="background:${t.primary}"></i><span>${t.name}</span>
                 </button>`).join('')}
               </div>
             </div>
-            <div class="field" style="margin-bottom:0">
+            <div class="field">
               <label>UI style</label>
               <div class="bld-style-grid">
-                ${KSB.UI_STYLES.map(s => `<button type="button" class="bld-style-card ${BUILDER.uiStyle === s.key ? 'active' : ''}" data-act="bld-style" data-val="${s.key}">
+                ${KSB.UI_STYLES.map(s => `<button type="button" class="bld-style-card ${REQ.uiStyle === s.key ? 'active' : ''}" data-act="req-style" data-val="${s.key}">
                   <b>${s.name}</b><span class="small muted">${s.desc}</span>
                 </button>`).join('')}
               </div>
             </div>
-          </div>
-        </div>
-
-        <div class="bld-preview-col">
-          <div class="card bld-preview-card">
-            <div class="bld-main-tabs" role="tablist">
-              <button class="btn sm ${builderPreviewTab === 'app' ? '' : 'ghost'}" data-act="bld-tab" data-val="app" type="button">Live App</button>
-              <button class="btn sm ${builderPreviewTab === 'poster' ? '' : 'ghost'}" data-act="bld-tab" data-val="poster" type="button">Shop Poster</button>
-            </div>
-            ${builderPreviewTab === 'poster' ? `
-              <div class="card-head" style="margin-top:12px">
-                <h3>Make your shop’s poster</h3>
-              </div>
-              <div class="bld-poster-opts">
-                <label class="small muted" style="font-weight:700">Choose site / format</label>
+            ${showPoster ? `
+              <div class="field" style="margin-bottom:0">
+                <label>Choose poster site / size</label>
                 <div class="bld-fmt-grid" role="group" aria-label="Choose poster platform and size">
-                  ${(KSB.POSTER_FORMATS || []).map(f => `<button class="bld-fmt-card ${builderPosterFormat === f.key ? 'active' : ''}" data-act="bld-poster-fmt" data-val="${f.key}" type="button">
-                    <span class="bld-fmt-ico" aria-hidden="true">${f.icon || '🖼️'}</span>
-                    <span class="bld-fmt-text"><b>${f.name}</b><small>${f.dim || `${f.w}×${f.h}`}</small></span>
+                  ${KSB.POSTER_FORMATS.map(f => `<button class="bld-fmt-card ${REQ.posterFormat === f.key ? 'active' : ''}" data-act="req-fmt" data-val="${f.key}" type="button">
+                    <span class="bld-fmt-ico" aria-hidden="true">${f.icon}</span>
+                    <span class="bld-fmt-text"><b>${f.name}</b><small>${f.dim}</small></span>
                   </button>`).join('')}
                 </div>
-                <div class="bld-vp-toggle">
-                  ${(KSB.POSTER_STYLES || []).map(s => `<button class="btn sm ${builderPosterStyle === s.key ? '' : 'ghost'}" data-act="bld-poster-style" data-val="${s.key}" type="button">${s.name}</button>`).join('')}
-                </div>
               </div>
-              <div class="bld-poster-wrap">
-                <canvas id="bld-poster-canvas" aria-label="Generated shop poster preview"></canvas>
-              </div>
-              <div class="bld-export-bar">
-                <button class="btn" data-act="bld-poster-dl" type="button">Download Poster (PNG)</button>
-                <button class="btn ghost" data-act="bld-poster-share" type="button">Share Poster</button>
-              </div>
-              <p class="small muted" style="margin:10px 0 0">Updates automatically from your shop name, photo, offer banner, ${isService ? 'services' : 'products'}, phone &amp; selected color theme.</p>
-            ` : `
-              <div class="card-head" style="margin-top:12px">
-                <h3>Live App Preview</h3>
-                <div class="bld-vp-toggle">
-                  <button class="btn sm ${builderPreviewMode === 'mobile' ? '' : 'ghost'}" data-act="bld-vp" data-val="mobile" type="button">Phone</button>
-                  <button class="btn sm ${builderPreviewMode === 'desktop' ? '' : 'ghost'}" data-act="bld-vp" data-val="desktop" type="button">Desktop</button>
-                </div>
-              </div>
-              <div class="bld-frame-wrap ${builderPreviewMode}">
-                <iframe id="bld-preview-frame" title="Live shop app preview" sandbox="allow-scripts allow-popups"></iframe>
-              </div>
-              <div class="bld-export-bar">
-                <button class="btn" data-act="bld-download" type="button">Download index.html</button>
-                <button class="btn ghost" data-act="bld-copy-html" type="button">Copy HTML</button>
-                <button class="btn ghost" data-act="bld-open-tab" type="button">Open full screen</button>
-              </div>
-              <p class="small muted" style="margin:10px 0 0">Ready to deploy: drop <code>index.html</code> onto Vercel, Netlify Drop, or GitHub Pages. Includes your photos, ${isService ? 'services' : 'products'}, colors &amp; WhatsApp ${isService ? 'booking' : 'ordering'}.</p>
-            `}
+            ` : ''}
+          </div>
+
+          <div class="card">
+            <div class="card-head"><h3>4. Tell us how you want it</h3></div>
+            <div class="field">
+              <label for="req-items">${isService ? 'Services & prices / shop features' : 'Main products & prices'}</label>
+              <textarea id="req-items" data-req-field="itemsText" rows="4" placeholder="${isService ? 'e.g. Haircut - ₹150\nBeard Trim - ₹100\nAC Cabin, Trained Staff' : 'e.g. Basmati Rice 5kg - ₹420\nMustard Oil 1L - ₹165\nSame-day delivery'}">${esc(REQ.itemsText || '')}</textarea>
+            </div>
+            <div class="field" style="margin-bottom:0">
+              <label for="req-notes">Extra instructions / design wishes</label>
+              <textarea id="req-notes" data-req-field="notes" rows="3" placeholder="Tell us anything else — special colors, Hindi/English text, logo ideas, or features you want…">${esc(REQ.notes || '')}</textarea>
+            </div>
+          </div>
+
+          <div class="req-submit-bar">
+            <button class="btn wa full" type="submit">Submit &amp; Send on WhatsApp</button>
+            <p class="small muted" style="margin:8px 0 0;text-align:center">After WhatsApp opens, you can also attach your shop photos right in the chat. We will build it and send both back to you!</p>
+          </div>
+        </form>
+
+        <div class="bld-preview-col">
+          <div class="card">
+            <div class="card-head">
+              <h3>WhatsApp message preview</h3>
+              <button class="btn ghost sm" data-act="req-copy" type="button">Copy message</button>
+            </div>
+            <pre class="req-wa-box" id="req-wa-preview">${esc(msgPreview)}</pre>
+            <p class="small muted" style="margin:10px 0 0">Review your details above, then tap <b>Submit &amp; Send on WhatsApp</b>.</p>
           </div>
         </div>
       </div>`;
@@ -1585,16 +1536,16 @@
     view.innerHTML = PAGES[page]();
     if (window.KAAMSETU_VOICE && window.KAAMSETU_VOICE.enhance) window.KAAMSETU_VOICE.enhance(view);
     if (page === 'bill' && !viewingBill) recomputeBill();
-    if (page === 'builder') refreshBuilderPreview();
     if (!keepScroll) window.scrollTo({ top: 0 });
   }
 
   /* ---------- events ---------- */
   document.addEventListener('input', e => {
-    if (e.target.dataset && e.target.dataset.bldField) {
-      BUILDER[e.target.dataset.bldField] = e.target.value;
-      persistBuilder();
-      refreshBuilderPreview();
+    if (e.target.dataset && e.target.dataset.reqField) {
+      REQ[e.target.dataset.reqField] = e.target.value;
+      persistReq();
+      const pv = $('#req-wa-preview');
+      if (pv && KSB) pv.textContent = KSB.buildRequestMessage(REQ);
       return;
     }
     if (e.target.dataset && e.target.dataset.scanField != null) {
@@ -1640,21 +1591,6 @@
   });
 
   document.addEventListener('change', async e => {
-    if (e.target.id === 'bld-photo-input' && e.target.files && e.target.files.length) {
-      const files = Array.from(e.target.files);
-      e.target.value = '';
-      if (!Array.isArray(BUILDER.photos)) BUILDER.photos = [];
-      for (const file of files) {
-        if (BUILDER.photos.length >= 4) break;
-        try {
-          const res = await compressImageFile(file);
-          BUILDER.photos.push(res.dataUrl);
-        } catch (err) { toast(err.message || 'Could not add photo.'); }
-      }
-      persistBuilder();
-      route({ keepScroll: true });
-      return;
-    }
     if ((e.target.id === 'scan-file-cam' || e.target.id === 'scan-file-gal') && e.target.files && e.target.files[0]) {
       const file = e.target.files[0];
       e.target.value = '';
@@ -1757,114 +1693,39 @@
       stockLowOnly = !stockLowOnly;
       route({ keepScroll: true });
     }
-    else if (act === 'bld-sample') {
+    else if (act === 'req-need') {
+      REQ.need = el.dataset.val || 'both';
+      persistReq(); route({ keepScroll: true });
+    }
+    else if (act === 'req-mode') {
+      REQ.mode = el.dataset.val === 'service' ? 'service' : 'sell';
+      persistReq(); route({ keepScroll: true });
+    }
+    else if (act === 'req-theme') {
+      REQ.theme = el.dataset.val || 'emerald';
+      persistReq(); route({ keepScroll: true });
+    }
+    else if (act === 'req-style') {
+      REQ.uiStyle = el.dataset.val || 'modern';
+      persistReq(); route({ keepScroll: true });
+    }
+    else if (act === 'req-fmt') {
+      REQ.posterFormat = el.dataset.val || 'square';
+      persistReq(); route({ keepScroll: true });
+    }
+    else if (act === 'req-copy') {
       if (!KSB) return;
-      BUILDER = KSB.sampleConfig(el.dataset.val === 'service' ? 'service' : 'sell');
-      builderIconPick = null;
-      persistBuilder();
-      toast(el.dataset.val === 'service' ? 'Salon demo loaded ✓' : 'Kirana demo loaded ✓');
-      route({ keepScroll: true });
-    }
-    else if (act === 'bld-mode') {
-      BUILDER.mode = el.dataset.val === 'service' ? 'service' : 'sell';
-      builderIconPick = null;
-      persistBuilder();
-      route({ keepScroll: true });
-    }
-    else if (act === 'bld-theme') {
-      BUILDER.theme = el.dataset.val || 'emerald';
-      persistBuilder();
-      route({ keepScroll: true });
-    }
-    else if (act === 'bld-style') {
-      BUILDER.uiStyle = el.dataset.val || 'modern';
-      persistBuilder();
-      route({ keepScroll: true });
-    }
-    else if (act === 'bld-vp') {
-      builderPreviewMode = el.dataset.val === 'desktop' ? 'desktop' : 'mobile';
-      route({ keepScroll: true });
-    }
-    else if (act === 'bld-pick-icon') {
-      builderIconPick = el.dataset.val;
-      $$('.bld-ico-btn').forEach(b => b.classList.toggle('active', b.dataset.val === builderIconPick));
-    }
-    else if (act === 'bld-del-item') {
-      const idx = Number(el.dataset.idx);
-      if (Array.isArray(BUILDER.items) && idx >= 0 && idx < BUILDER.items.length) {
-        BUILDER.items.splice(idx, 1);
-        persistBuilder();
-        route({ keepScroll: true });
-      }
-    }
-    else if (act === 'bld-del-photo') {
-      const idx = Number(el.dataset.idx);
-      if (Array.isArray(BUILDER.photos) && idx >= 0 && idx < BUILDER.photos.length) {
-        BUILDER.photos.splice(idx, 1);
-        persistBuilder();
-        route({ keepScroll: true });
-      }
-    }
-    else if (act === 'bld-download') {
-      if (!KSB) return;
-      downloadFile(KSB.generateAppHtml(BUILDER), 'index.html', 'text/html;charset=utf-8');
-      toast('index.html downloaded — ready to deploy ✓');
-    }
-    else if (act === 'bld-copy-html') {
-      if (!KSB) return;
-      const html = KSB.generateAppHtml(BUILDER);
       try {
-        await navigator.clipboard.writeText(html);
-        toast('HTML copied ✓');
+        await navigator.clipboard.writeText(KSB.buildRequestMessage(REQ));
+        toast('Request message copied ✓');
       } catch (err) {
-        toast('Could not copy automatically — use Download index.html instead.');
+        toast('Could not copy automatically — tap Submit & Send on WhatsApp.');
       }
     }
-    else if (act === 'bld-open-tab') {
-      if (!KSB) return;
-      const blob = new Blob([KSB.generateAppHtml(BUILDER)], { type: 'text/html;charset=utf-8' });
-      const url = URL.createObjectURL(blob);
-      window.open(url, '_blank', 'noopener');
-      setTimeout(() => URL.revokeObjectURL(url), 10000);
-    }
-    else if (act === 'bld-tab') {
-      builderPreviewTab = el.dataset.val === 'poster' ? 'poster' : 'app';
-      route({ keepScroll: true });
-    }
-    else if (act === 'bld-poster-fmt') {
-      builderPosterFormat = el.dataset.val || 'square';
-      route({ keepScroll: true });
-    }
-    else if (act === 'bld-poster-style') {
-      builderPosterStyle = el.dataset.val === 'clean' ? 'clean' : 'bold';
-      route({ keepScroll: true });
-    }
-    else if (act === 'bld-poster-dl') {
-      const canvas = $('#bld-poster-canvas');
-      if (!canvas) return;
-      const slug = String(BUILDER.shopName || 'my-shop').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'my-shop';
-      const url = canvas.toDataURL('image/png');
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `${slug}-poster-${builderPosterFormat}.png`;
-      a.click();
-      toast('Poster PNG downloaded ✓');
-    }
-    else if (act === 'bld-poster-share') {
-      const canvas = $('#bld-poster-canvas');
-      if (!canvas) return;
-      const slug = String(BUILDER.shopName || 'my-shop').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'my-shop';
-      try {
-        const blob = await new Promise(res => canvas.toBlob(res, 'image/png'));
-        const file = blob && new File([blob], `${slug}-poster.png`, { type: 'image/png' });
-        if (file && navigator.canShare && navigator.canShare({ files: [file] })) {
-          await navigator.share({ title: BUILDER.shopName || 'My Shop', files: [file] });
-        } else {
-          toast('Tap Download Poster (PNG) to share on WhatsApp.');
-        }
-      } catch (err) {
-        if (err && err.name !== 'AbortError') toast('Tap Download Poster (PNG) to share on WhatsApp.');
-      }
+    else if (act === 'req-reset') {
+      if (!KSB || !confirm('Clear this request form?')) return;
+      REQ = KSB.defaultRequest(user);
+      persistReq(); route({ keepScroll: true });
     }
     else if (act === 'open-scanner') {
       const nextTarget = el.dataset.target || 'stock';
@@ -2343,19 +2204,17 @@
       save(); persistBills(); viewingBill = bill.id;
       toast('Bill saved ✓'); route();
     }
-    else if (kind === 'bld-add-item') {
-      const name = String(f.name || '').trim();
-      if (!name) return toast('Enter a name.');
-      if (!Array.isArray(BUILDER.items)) BUILDER.items = [];
-      BUILDER.items.push({
-        name,
-        price: Math.max(0, Number(f.price) || 0),
-        meta: String(f.meta || '').trim(),
-        icon: builderIconPick || (BUILDER.mode === 'service' ? '✂️' : '🛍️')
-      });
-      persistBuilder();
-      toast(BUILDER.mode === 'service' ? 'Service added ✓' : 'Product added ✓');
-      route({ keepScroll: true });
+    else if (kind === 'req-submit') {
+      if (!KSB) return;
+      const shopName = String(REQ.shopName || '').trim();
+      const phone = String(REQ.phone || '').trim();
+      if (!shopName) return toast('Please enter your shop name.');
+      if (!phone) return toast('Please enter your WhatsApp / phone number.');
+      persistReq();
+      const adminPhone = (window.KAAMSETU_CONFIG && window.KAAMSETU_CONFIG.ADMIN_WHATSAPP) || '';
+      const waUrl = KSB.requestWhatsAppUrl(adminPhone, REQ);
+      window.open(waUrl, '_blank', 'noopener');
+      toast('Opening WhatsApp with your request ✓');
     }
     else if (kind === 'profile') {
       const name = f.name.trim(), shop = f.shop.trim(), gst = (f.gst || '').trim().toUpperCase();
