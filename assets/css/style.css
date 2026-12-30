@@ -628,10 +628,10 @@ input:focus,select:focus,textarea:focus{border-color:var(--saffron-2);box-shadow
 
 /* Clean flat-lifted cards, KPIs & metrics */
 .card{border-radius:16px;border:1px solid var(--line);box-shadow:var(--shadow-sm);transition:box-shadow .2s var(--ease),transform .2s var(--ease),border-color .2s var(--ease)}
-.kpi{background:#fff;border-top:1px solid var(--line);border-left:3px solid var(--tint-line,var(--forest-3));padding:20px}
-.kpi:hover{transform:translateY(-2px);box-shadow:var(--shadow)}
+.kpi{background:#fff;border:1px solid var(--line);padding:20px}
+.kpi:hover{transform:translateY(-2px);box-shadow:var(--shadow);border-color:#cbd5e1}
 .kpi .kpi-val{font-family:var(--font-display);font-size:30px;letter-spacing:-.03em;color:var(--ink)}
-.metric{background:#fff;border-top:1px solid var(--line);border-left:3px solid var(--c);padding:20px 20px 14px}
+.metric{background:#fff;border:1px solid var(--line);padding:20px 20px 14px}
 .metric::after{display:none}
 .metric:hover{transform:translateY(-2px);box-shadow:var(--shadow);border-color:#cbd5e1}
 .m-val{font-family:var(--font-display);font-size:29px;letter-spacing:-.03em;color:var(--ink)}
