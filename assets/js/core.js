@@ -60,10 +60,10 @@
 
   // Validation shared by every Auth entry point. Kept in core.js (not just the
   // landing page) so callers that bypass the UI can't create broken accounts.
-  const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+  const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[A-Za-z]{2,}$/;
   function assertCredentials({ name, shop, gst = '', email, password }, { requireName = false } = {}) {
-    const e = String(email || '').trim();
-    if (!EMAIL_RE.test(e)) throw new Error('Enter a valid email address.');
+    const e = String(email || '').trim().toLowerCase();
+    if (!EMAIL_RE.test(e)) throw new Error('Wrong email format. Please enter a valid email address.');
     if (String(password || '').length < 6) throw new Error('Password must be at least 6 characters.');
     if (requireName) {
       if (!String(name || '').trim()) throw new Error('Please enter the shopkeeper name.');
@@ -97,10 +97,14 @@
     },
 
     async signUp({ name, shop, gst = '', email, password }) {
+      email = String(email || '').trim().toLowerCase();
       assertCredentials({ name, shop, gst, email, password }, { requireName: true });
       if (this.mode() === 'supabase') {
         const { data, error } = await sb().auth.signUp({ email, password, options: { data: { name, shop, gst }, emailRedirectTo: siteUrl('dashboard.html') } });
-        if (error) throw error;
+        if (error) {
+          if (/invalid.*email|unable to validate email/i.test(error.message || '')) throw new Error('Wrong email address. Please enter a valid email.');
+          throw error;
+        }
         return { needsConfirm: !(data && data.session) };
       }
       const users = getUsers();
@@ -113,14 +117,20 @@
     },
 
     async signIn({ email, password }) {
+      email = String(email || '').trim().toLowerCase();
       assertCredentials({ email, password });
       if (this.mode() === 'supabase') {
         const { error } = await sb().auth.signInWithPassword({ email, password });
-        if (error) throw error;
+        if (error) {
+          const msg = String(error.message || '');
+          if (/invalid login credentials/i.test(msg)) throw new Error('Wrong email or password.');
+          if (/email not confirmed/i.test(msg)) throw new Error('Wrong email or not activated yet. Please verify your email or check Supabase Confirm email setting.');
+          throw error;
+        }
         return;
       }
       const u = getUsers().find(x => x.email === email && x.provider === 'email');
-      if (!u || (await sha(u.salt + password)) !== u.pass) throw new Error('Email or password is incorrect.');
+      if (!u || (await sha(u.salt + password)) !== u.pass) throw new Error('Wrong email or password.');
       localStorage.setItem(LS_SESSION, u.id);
     },
 

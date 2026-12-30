@@ -103,6 +103,7 @@
       password: String(f.get('password') || '')
     };
     if (!data.shop || !data.name || !data.email) return showMsg(errBox, 'Please fill in all the fields.');
+    if (!/^[^\s@]+@[^\s@]+\.[A-Za-z]{2,}$/.test(data.email)) return showMsg(errBox, 'Wrong email format. Please enter a valid email address.');
     if (data.gst && !GSTIN.test(data.gst)) return showMsg(errBox, 'GST number looks incorrect. It should be 15 characters, e.g. 22AAAAA0000A1Z5. Leave it blank if you do not have one.');
     if (data.password.length < 6) return showMsg(errBox, 'Password must be at least 6 characters.');
     if (data.password !== f.get('confirm')) return showMsg(errBox, 'The two passwords do not match.');
@@ -110,7 +111,7 @@
       const res = await Auth.signUp(data);
       if (res && res.needsConfirm) {
         setTab('login');
-        showMsg(okBox, 'Account created! Check your email to confirm, then log in.');
+        showMsg(okBox, 'Account created! Log in with your email and password.');
         return;
       }
       resetAuthForms();

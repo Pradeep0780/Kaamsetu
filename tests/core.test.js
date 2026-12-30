@@ -65,7 +65,7 @@ test('signUp → current → signOut → signIn round-trip', async () => {
   await KS.Auth.signOut();
   assert.equal(await KS.Auth.current(), null);
 
-  await assert.rejects(() => KS.Auth.signIn({ email: 'meena@example.com', password: 'wrongpass' }), /incorrect/i);
+  await assert.rejects(() => KS.Auth.signIn({ email: 'meena@example.com', password: 'wrongpass' }), /wrong|incorrect/i);
   await KS.Auth.signIn({ email: 'meena@example.com', password: 'hunter2' });
   cur = await KS.Auth.current();
   assert.equal(cur.email, 'meena@example.com');
