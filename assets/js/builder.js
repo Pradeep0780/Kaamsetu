@@ -695,12 +695,84 @@
       ctx.fillText(`💳 UPI Accepted: ${upi}`, pad + 24, fyCur);
     }
 
-    // Subtle brand watermark
-    const mark = 'Made with KAAMSETU';
-    ctx.font = `600 ${isBanner ? 16 : 18}px ${font}`;
-    ctx.fillStyle = isBold ? 'rgba(255,255,255,0.6)' : '#64748b';
-    const mw = ctx.measureText(mark).width;
-    ctx.fillText(mark, W - pad - mw - 20, fy + footerH - (isBanner ? 24 : 30));
+    // Shiny Kaamsetu logo corner badge (top-right)
+    const logoImg = await loadImageSafe('assets/img/kaamsetu-mark.png');
+    if (logoImg) {
+      const sz = isBanner ? 64 : (fmt.key === 'story' ? 84 : 76);
+      const lx = W - pad - sz;
+      const ly = pad + (isBold ? -8 : 6);
+      const cx = lx + sz / 2;
+      const cy = ly + sz / 2;
+
+      // Soft radial shine halo in the corner
+      ctx.save();
+      const glow = ctx.createRadialGradient(cx, cy, sz * 0.25, cx, cy, sz * 1.15);
+      glow.addColorStop(0, isBold ? 'rgba(255,255,255,0.55)' : 'rgba(16,185,129,0.28)');
+      glow.addColorStop(0.55, isBold ? 'rgba(255,255,255,0.16)' : 'rgba(16,185,129,0.08)');
+      glow.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.arc(cx, cy, sz * 1.15, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      // Glossy rounded badge with metallic ring
+      ctx.save();
+      ctx.shadowColor = isBold ? 'rgba(15,23,42,0.28)' : 'rgba(15,23,42,0.14)';
+      ctx.shadowBlur = 18;
+      ctx.shadowOffsetY = 6;
+      ctx.fillStyle = '#ffffff';
+      roundRectPath(ctx, lx, ly, sz, sz, Math.round(sz * 0.28));
+      ctx.fill();
+      ctx.restore();
+
+      // Draw logo centered inside badge
+      const innerPad = Math.round(sz * 0.14);
+      const maxDim = sz - innerPad * 2;
+      const ratio = Math.min(maxDim / logoImg.width, maxDim / logoImg.height);
+      const dw = logoImg.width * ratio;
+      const dh = logoImg.height * ratio;
+      ctx.save();
+      roundRectPath(ctx, lx, ly, sz, sz, Math.round(sz * 0.28));
+      ctx.clip();
+      ctx.drawImage(logoImg, cx - dw / 2, cy - dh / 2, dw, dh);
+
+      // Diagonal glossy sheen across the corner badge
+      const sheen = ctx.createLinearGradient(lx, ly, lx + sz, ly + sz);
+      sheen.addColorStop(0, 'rgba(255,255,255,0.45)');
+      sheen.addColorStop(0.45, 'rgba(255,255,255,0.06)');
+      sheen.addColorStop(0.55, 'rgba(255,255,255,0)');
+      sheen.addColorStop(1, 'rgba(255,255,255,0.18)');
+      ctx.fillStyle = sheen;
+      ctx.fillRect(lx, ly, sz, sz);
+      ctx.restore();
+
+      // Crisp metallic sheen border
+      const ring = ctx.createLinearGradient(lx, ly, lx + sz, ly + sz);
+      ring.addColorStop(0, '#ffffff');
+      ring.addColorStop(0.5, isBold ? 'rgba(255,255,255,0.45)' : theme.accent);
+      ring.addColorStop(1, '#ffffff');
+      ctx.strokeStyle = ring;
+      ctx.lineWidth = 3;
+      roundRectPath(ctx, lx, ly, sz, sz, Math.round(sz * 0.28));
+      ctx.stroke();
+
+      // Tiny corner sparkle star
+      const sx = lx + sz - 4;
+      const sy = ly + 4;
+      ctx.save();
+      ctx.fillStyle = '#ffffff';
+      ctx.shadowColor = 'rgba(255,255,255,0.9)';
+      ctx.shadowBlur = 8;
+      ctx.beginPath();
+      ctx.moveTo(sx, sy - 10); ctx.lineTo(sx + 2.8, sy - 2.8);
+      ctx.lineTo(sx + 10, sy); ctx.lineTo(sx + 2.8, sy + 2.8);
+      ctx.lineTo(sx, sy + 10); ctx.lineTo(sx - 2.8, sy + 2.8);
+      ctx.lineTo(sx - 10, sy); ctx.lineTo(sx - 2.8, sy - 2.8);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
   }
 
   const api = { THEMES, UI_STYLES, SELL_ICONS, SERV_ICONS, POSTER_FORMATS, POSTER_STYLES, defaultConfig, sampleConfig, generateAppHtml, renderPoster };
