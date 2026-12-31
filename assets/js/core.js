@@ -401,6 +401,55 @@
       const { error } = await sb().from('notifications').delete().eq('id', id);
       if (error) throw error;
     },
+    async loadShopLocations() {
+      const { data, error } = await sb().from('shop_locations').select('*').order('updated_at', { ascending: false });
+      if (error) throw error;
+      return (data || []).map(r => ({
+        userId: r.user_id || '',
+        email: r.email || '',
+        shopName: r.shop_name || '',
+        ownerName: r.owner_name || '',
+        phone: r.phone || '',
+        address: r.address || '',
+        area: r.area || '',
+        city: r.city || '',
+        pincode: r.pincode || '',
+        lat: r.lat == null ? null : Number(r.lat),
+        lng: r.lng == null ? null : Number(r.lng),
+        updatedAt: r.updated_at || ''
+      }));
+    },
+    async upsertShopLocation(row) {
+      const payload = {
+        email: row.email || '',
+        shop_name: row.shopName || '',
+        owner_name: row.ownerName || '',
+        phone: row.phone || '',
+        address: row.address || '',
+        area: row.area || '',
+        city: row.city || '',
+        pincode: row.pincode || '',
+        lat: (row.lat === null || row.lat === '' || Number.isNaN(Number(row.lat))) ? null : Number(row.lat),
+        lng: (row.lng === null || row.lng === '' || Number.isNaN(Number(row.lng))) ? null : Number(row.lng),
+        updated_at: new Date().toISOString()
+      };
+      if (row.userId) payload.user_id = row.userId;
+      const { error } = await sb().from('shop_locations').upsert(payload, { onConflict: 'user_id' });
+      if (error) throw error;
+    },
+    async geocodeAddress(query) {
+      const q = String(query || '').trim();
+      if (!q) return null;
+      const url = 'https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=in&q=' + encodeURIComponent(q);
+      const res = await fetch(url, { headers: { Accept: 'application/json' } });
+      if (!res.ok) return null;
+      const arr = await res.json();
+      if (!Array.isArray(arr) || !arr.length) return null;
+      const lat = Number(arr[0].lat);
+      const lng = Number(arr[0].lon);
+      if (Number.isNaN(lat) || Number.isNaN(lng)) return null;
+      return { lat, lng };
+    },
     async push(prev, next) {
       const c = sb();
       for (const t of Object.keys(TABLES)) {

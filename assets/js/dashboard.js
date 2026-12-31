@@ -80,7 +80,7 @@
   const view = $('#view');
   const T = today();
 
-  const TITLES = { overview: 'Overview', profit: 'Profit', loss: 'Loss', investment: 'Investment', lend: 'Lend', bill: 'Bill', scanner: 'Scan Bill', builder: 'Shop Builder', reports: 'Reports', notifications: 'Notifications', admin: 'Admin Panel', 'admin-pending': 'Pending Orders', 'admin-completed': 'Completed Orders', 'admin-shops': 'Shopkeepers', 'admin-messages': 'Messages', settings: 'Settings' };
+  const TITLES = { overview: 'Overview', profit: 'Profit', loss: 'Loss', investment: 'Investment', lend: 'Lend', bill: 'Bill', scanner: 'Scan Bill', builder: 'Shop Builder', reports: 'Reports', notifications: 'Notifications', admin: 'Admin Panel', 'admin-pending': 'Pending Orders', 'admin-completed': 'Completed Orders', 'admin-shops': 'Shopkeepers', 'admin-map': 'Shops Map', 'admin-messages': 'Messages', settings: 'Settings' };
   const COLORS = { profit: '#059669', loss: '#dc2626', investment: '#2563eb', lend: '#d97706' };
   const LABELS = { profit: 'Profit', loss: 'Loss', investment: 'Investment', lend: 'Lend' };
 
@@ -240,10 +240,33 @@
       updateNotifBadge();
     } catch (err) { /* ignore if table unavailable */ }
   }
+  const locLocalKey = () => 'kaamsetu:loc:' + user.id;
+  const loadLocLocal = () => { try { return JSON.parse(localStorage.getItem(locLocalKey())) || null; } catch (e) { return null; } };
+  const saveLocLocal = obj => { try { localStorage.setItem(locLocalKey(), JSON.stringify(obj)); } catch (e) {} };
+  let SHOP_LOCATIONS = [];
+  let MY_LOC = loadLocLocal();
+  let mapAreaFilter = '';
+  let mapSearch = '';
+  let adminMapInstance = null;
+  let adminMapMarkers = {};
+  let mapGeocoding = false;
+  const myShopLocation = () => MY_LOC || SHOP_LOCATIONS.find(l => l.userId === user.id) || null;
+  async function refreshShopLocations() {
+    if (!cloud || typeof Remote.loadShopLocations !== 'function') return;
+    try {
+      const rows = await Remote.loadShopLocations();
+      if (Array.isArray(rows)) {
+        SHOP_LOCATIONS = rows;
+        const mine = rows.find(l => l.userId === user.id);
+        if (mine) { MY_LOC = mine; saveLocLocal(mine); }
+      }
+    } catch (err) { /* ignore if table unavailable */ }
+  }
   if (cloud) {
     await refreshCustomRequests();
     if (isAdmin) await refreshAdminShops();
     await refreshNotifications();
+    await refreshShopLocations();
   }
 
   const SCAN_TARGETS = [
@@ -375,8 +398,16 @@
 
     const galla = todaySummary(D, T);
     const goal = profitGoalProgress(c.profit, PREFS.profitGoal, period, T);
+    const loc = myShopLocation();
+    const addrBanner = (!isAdmin && !(loc && (loc.address || loc.city || loc.area)))
+      ? `<div class="addr-banner" role="status">
+          <div><b>Add your shop address</b> <span class="small muted">— let Kaamsetu locate your shop in your area.</span></div>
+          <button class="btn sm" data-act="go-profile" type="button">Add address</button>
+        </div>`
+      : '';
     return `
       ${pageHead('This month at a glance', `Compared with ${monthName(pk)}`)}
+      ${addrBanner}
       ${quickActions()}
       <div class="metrics">
         ${card('profit', 'Profit', money(c.profit), `Sales ${money(c.revenue)} minus cost price`, c.profit, p.profit, 'up', S.map(s => s.profit), 'profit')}
@@ -935,14 +966,27 @@
       <div class="grid-2" style="margin-top:18px">
         <div class="card" id="profile-card">
           <h3>Shop profile</h3>
-          <form data-form="profile">
-            <div class="field"><label for="pf-shop">Shop name</label><input id="pf-shop" name="shop" required value="${esc(user.shop)}" data-mic="text"></div>
-            <div class="field"><label for="pf-name">Owner name</label><input id="pf-name" name="name" required value="${esc(user.name)}" data-mic="text"></div>
-            <div class="field"><label for="pf-gst">GST number <span class="muted" style="font-weight:600">(optional)</span></label><input id="pf-gst" name="gst" maxlength="15" value="${esc(user.gst || '')}" placeholder="Leave blank if not registered" style="text-transform:uppercase" data-mic="gst"></div>
-            <div class="field"><label>Sign-in email</label><input value="${esc(user.email || '')}" disabled></div>
-            <div class="field"><label>Sign-in method</label><input value="${user.provider === 'google' ? 'Google' : user.provider === 'guest' ? 'Guest (test account)' : 'Email & password'}" disabled></div>
-            <button class="btn" type="submit">Save profile</button>
-          </form>
+          ${(() => {
+            const loc = myShopLocation() || {};
+            return `<form data-form="profile">
+              <div class="field"><label for="pf-shop">Shop name</label><input id="pf-shop" name="shop" required value="${esc(user.shop)}" data-mic="text"></div>
+              <div class="field"><label for="pf-name">Owner name</label><input id="pf-name" name="name" required value="${esc(user.name)}" data-mic="text"></div>
+              <div class="field"><label for="pf-phone">Phone number <span class="muted" style="font-weight:600">(optional)</span></label><input id="pf-phone" name="phone" type="tel" value="${esc(loc.phone || '')}" placeholder="9876543210"></div>
+              <div class="field"><label for="pf-addr">Shop address <span class="muted" style="font-weight:600">(for map location)</span></label><input id="pf-addr" name="address" value="${esc(loc.address || '')}" placeholder="Shop no., street, landmark" data-mic="text"></div>
+              <div class="grid2">
+                <div class="field"><label for="pf-area">Area / Locality</label><input id="pf-area" name="area" value="${esc(loc.area || '')}" placeholder="e.g. Boring Road"></div>
+                <div class="field"><label for="pf-city">City</label><input id="pf-city" name="city" value="${esc(loc.city || '')}" placeholder="e.g. Patna"></div>
+              </div>
+              <div class="grid2">
+                <div class="field"><label for="pf-pin">Pincode</label><input id="pf-pin" name="pincode" maxlength="6" inputmode="numeric" value="${esc(loc.pincode || '')}" placeholder="800001"></div>
+                <div class="field"><label for="pf-gst">GST number <span class="muted" style="font-weight:600">(optional)</span></label><input id="pf-gst" name="gst" maxlength="15" value="${esc(user.gst || '')}" placeholder="Optional" style="text-transform:uppercase" data-mic="gst"></div>
+              </div>
+              <div class="field"><label>Sign-in email</label><input value="${esc(user.email || '')}" disabled></div>
+              <div class="field"><label>Sign-in method</label><input value="${user.provider === 'google' ? 'Google' : user.provider === 'guest' ? 'Guest (test account)' : 'Email & password'}" disabled></div>
+              <button class="btn" type="submit">Save profile &amp; address</button>
+              ${loc.lat != null && loc.lng != null ? `<p class="small" style="margin:10px 0 0;color:#047857">Location pinned on map ✓</p>` : `<p class="small muted" style="margin:10px 0 0">Enter your shop address &amp; city so your shop appears on the Kaamsetu map.</p>`}
+            </form>`;
+          })()}
           ${isDemo ? '<p class="small muted" style="margin-top:14px">Demo mode: data is stored in this browser only.</p>' : ''}
         </div>
         <div class="stack">
@@ -1826,6 +1870,161 @@
       </div>`;
   }
 
+  /* ---------- ADMIN SHOPS MAP (Locates every registered shop with an address) ---------- */
+  function getAllMapShops() {
+    const byId = new Map();
+    const locById = new Map();
+    SHOP_LOCATIONS.forEach(l => { if (l.userId) locById.set(l.userId, l); });
+    getMergedAdminShops().forEach(s => {
+      const l = locById.get(s.userId) || {};
+      const row = {
+        userId: s.userId || '',
+        shopName: l.shopName || s.shopName || 'My Shop',
+        ownerName: l.ownerName || s.ownerName || '—',
+        email: l.email || s.email || '—',
+        phone: l.phone || s.phone || '',
+        address: l.address || s.address || '',
+        area: l.area || '',
+        city: l.city || '',
+        pincode: l.pincode || '',
+        lat: l.lat != null ? Number(l.lat) : null,
+        lng: l.lng != null ? Number(l.lng) : null
+      };
+      byId.set(s.userId || row.email, row);
+    });
+    SHOP_LOCATIONS.forEach(l => {
+      if (l.userId && !byId.has(l.userId)) byId.set(l.userId, Object.assign({}, l));
+    });
+    return Array.from(byId.values());
+  }
+
+  function renderAdminMap() {
+    if (!isAdmin) return renderOverview();
+    const all = getAllMapShops();
+    const located = all.filter(s => s.lat != null && s.lng != null && !Number.isNaN(s.lat) && !Number.isNaN(s.lng));
+    const missingPin = all.filter(s => (s.address || s.city || s.area || s.pincode) && (s.lat == null || s.lng == null));
+    const missingAddr = all.filter(s => !(s.address || s.city || s.area || s.pincode));
+    const areasMap = new Map();
+    all.forEach(s => {
+      const lbl = (s.area || s.city || '').trim();
+      if (!lbl) return;
+      areasMap.set(lbl, (areasMap.get(lbl) || 0) + 1);
+    });
+    const areas = Array.from(areasMap.entries()).sort((a, b) => b[1] - a[1]);
+    const byArea = mapAreaFilter
+      ? all.filter(s => ((s.area || s.city || '').trim().toLowerCase() === mapAreaFilter.toLowerCase()))
+      : all;
+    const filtered = filterRows(byArea, mapSearch, ['shopName', 'ownerName', 'email', 'phone', 'address', 'area', 'city', 'pincode']);
+
+    return `
+      ${pageHead('Shops Map', 'Locate every shopkeeper registered to Kaamsetu by area & address', `
+        <div class="head-actions">
+          ${missingPin.length ? `<button class="btn sm" data-act="admin-locate-missing" type="button" ${mapGeocoding ? 'disabled' : ''}>${mapGeocoding ? 'Locating…' : `Locate ${missingPin.length} on map`}</button>` : ''}
+          <button class="btn ghost sm" data-act="admin-refresh" type="button">↻ Refresh</button>
+        </div>`)}
+      <div class="kpis kpis-4">
+        ${kpi('Registered shops', all.length, 'Total in project', '', 'k-blue')}
+        ${kpi('Located on map', located.length, 'With pinned location', 'good', 'k-green')}
+        ${kpi('Areas covered', areas.length, 'Distinct areas / cities', '', 'k-teal')}
+        ${kpi('Missing address', missingAddr.length, missingPin.length ? `${missingPin.length} waiting for pin` : 'All addresses pinned', missingAddr.length ? 'bad' : 'good', 'k-amber')}
+      </div>
+      <div class="card">
+        <div class="card-head">
+          <h3>Live Shop Locations</h3>
+          <span class="small muted">${located.length} pinned on OpenStreetMap</span>
+        </div>
+        ${areas.length ? `<div class="map-area-pills" role="group" aria-label="Filter by area">
+          <button class="btn sm ${!mapAreaFilter ? 'saffron' : 'ghost'}" data-act="admin-map-area" data-val="" type="button">All Areas (${all.length})</button>
+          ${areas.map(([name, cnt]) => `<button class="btn sm ${mapAreaFilter === name ? 'saffron' : 'ghost'}" data-act="admin-map-area" data-val="${esc(name)}" type="button">${esc(name)} (${cnt})</button>`).join('')}
+        </div>` : ''}
+        <div id="admin-shops-map" class="map-canvas" aria-label="Map of registered shops"></div>
+      </div>
+      <div class="card" style="margin-top:18px">
+        <div class="card-head">
+          <h3>Shop Directory &amp; Areas</h3>
+          <span class="small muted">${filtered.length} of ${all.length} shops</span>
+        </div>
+        <div class="table-toolbar">
+          <input class="search-input" type="search" data-search="adminMap" value="${esc(mapSearch)}" placeholder="Search shop, owner, area, city or pincode…" aria-label="Search shop locations">
+        </div>
+        ${filtered.length ? `<div class="table-wrap"><table>
+          <thead><tr>
+            <th>Shop &amp; Owner</th>
+            <th>Area / City</th>
+            <th>Full Address</th>
+            <th>Contact</th>
+            <th>Status</th>
+            <th class="num">Action</th>
+          </tr></thead>
+          <tbody>${filtered.map(s => {
+            const hasPin = s.lat != null && s.lng != null && !Number.isNaN(s.lat) && !Number.isNaN(s.lng);
+            const hasAddr = !!(s.address || s.city || s.area || s.pincode);
+            const stBadge = hasPin
+              ? '<span class="badge b-good">On Map</span>'
+              : hasAddr
+                ? '<span class="badge b-warn">Needs Pin</span>'
+                : '<span class="badge b-gray">No Address</span>';
+            return `<tr>
+              <td><b>${esc(s.shopName)}</b><div class="small muted">${esc(s.ownerName || '—')}</div></td>
+              <td><div>${esc(s.area || s.city || '—')}</div>${s.area && s.city ? `<div class="small muted">${esc(s.city)}</div>` : ''}</td>
+              <td class="small">${esc(s.address || '—')}${s.pincode ? ` · ${esc(s.pincode)}` : ''}</td>
+              <td class="small"><div>${esc(s.phone || '—')}</div><div class="muted">${esc(s.email || '—')}</div></td>
+              <td>${stBadge}</td>
+              <td class="num actions-cell">
+                ${hasPin ? `<button class="btn ghost sm" data-act="admin-map-focus" data-id="${esc(s.userId)}" type="button">Focus</button>` : ''}
+                ${s.userId ? `<button class="btn ghost sm" data-act="admin-msg-shop" data-id="${esc(s.userId)}" type="button">Ask Addr</button>` : ''}
+              </td>
+            </tr>`;
+          }).join('')}</tbody>
+        </table></div>` : '<div class="empty">No matching shops found.</div>'}
+      </div>`;
+  }
+
+  function initAdminMap() {
+    const el = document.getElementById('admin-shops-map');
+    if (!el) return;
+    if (typeof window.L === 'undefined') {
+      el.innerHTML = '<div class="empty" style="padding:40px">Map library is still loading — please wait a second and tap Refresh.</div>';
+      return;
+    }
+    if (adminMapInstance) {
+      try { adminMapInstance.remove(); } catch (e) {}
+      adminMapInstance = null;
+    }
+    adminMapMarkers = {};
+    const all = getAllMapShops();
+    const filtered = mapAreaFilter
+      ? all.filter(s => ((s.area || s.city || '').trim().toLowerCase() === mapAreaFilter.toLowerCase()))
+      : all;
+    const pinned = filtered.filter(s => s.lat != null && s.lng != null && !Number.isNaN(s.lat) && !Number.isNaN(s.lng));
+
+    const map = window.L.map(el, { scrollWheelZoom: true }).setView([22.5937, 78.9629], 5);
+    window.L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 19,
+      attribution: '&copy; OpenStreetMap contributors'
+    }).addTo(map);
+
+    const bounds = [];
+    pinned.forEach(s => {
+      const m = window.L.marker([s.lat, s.lng]).addTo(map);
+      const areaTxt = [s.area, s.city, s.pincode].filter(Boolean).join(', ');
+      m.bindPopup(
+        `<b>${esc(s.shopName)}</b><br>` +
+        `${esc(s.ownerName || '')}<br>` +
+        (s.address ? `${esc(s.address)}<br>` : '') +
+        (areaTxt ? `<small>${esc(areaTxt)}</small><br>` : '') +
+        (s.phone ? `<small>📞 ${esc(s.phone)}</small><br>` : '') +
+        `<small>${esc(s.email || '')}</small>`
+      );
+      if (s.userId) adminMapMarkers[s.userId] = m;
+      bounds.push([s.lat, s.lng]);
+    });
+    if (bounds.length === 1) map.setView(bounds[0], 14);
+    else if (bounds.length > 1) map.fitBounds(bounds, { padding: [36, 36], maxZoom: 14 });
+    adminMapInstance = map;
+    setTimeout(() => { try { map.invalidateSize(); } catch (e) {} }, 120);
+  }
+
   /* ---------- ADMIN MESSAGES (One-way notifications to shopkeepers) ---------- */
   function renderAdminMessages() {
     if (!isAdmin) return renderOverview();
@@ -2194,13 +2393,13 @@
       : `Loss on this sale: −${money(Math.abs(profit))} (${pct}% margin)`;
   }
 
-  const ADMIN_PAGES = new Set(['admin', 'admin-pending', 'admin-completed', 'admin-shops', 'admin-messages', 'settings']);
+  const ADMIN_PAGES = new Set(['admin', 'admin-pending', 'admin-completed', 'admin-shops', 'admin-map', 'admin-messages', 'settings']);
   const PAGES = {
     overview: renderOverview, profit: renderProfit, loss: renderLoss, investment: renderInvestment,
     lend: renderLend, bill: renderBillPage, scanner: renderScanner,
     builder: renderBuilder, admin: renderAdmin, 'admin-pending': renderAdminPending,
     'admin-completed': renderAdminCompleted, 'admin-shops': renderAdminShops,
-    'admin-messages': renderAdminMessages, notifications: renderNotifications,
+    'admin-map': renderAdminMap, 'admin-messages': renderAdminMessages, notifications: renderNotifications,
     reports: renderReports, settings: renderSettings
   };
 
@@ -2214,6 +2413,7 @@
           <a class="side-link" data-page="admin-pending" href="#admin-pending"><span class="ico"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 15"/></svg></span>Pending Orders</a>
           <a class="side-link" data-page="admin-completed" href="#admin-completed"><span class="ico"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg></span>Completed</a>
           <a class="side-link" data-page="admin-shops" href="#admin-shops"><span class="ico"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></span>Shopkeepers</a>
+          <a class="side-link" data-page="admin-map" href="#admin-map"><span class="ico"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg></span>Shops Map</a>
           <a class="side-link" data-page="admin-messages" href="#admin-messages"><span class="ico"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg></span>Messages</a>
         `;
       }
@@ -2223,7 +2423,7 @@
           <a class="side-link" data-page="admin" href="#admin"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg><span>Requests</span></a>
           <a class="side-link" data-page="admin-pending" href="#admin-pending"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 15"/></svg><span>Pending</span></a>
           <a class="side-link" data-page="admin-shops" href="#admin-shops"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg><span>Shops</span></a>
-          <a class="side-link" data-page="admin-messages" href="#admin-messages"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg><span>Messages</span></a>
+          <a class="side-link" data-page="admin-map" href="#admin-map"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg><span>Map</span></a>
           <a class="side-link" data-page="settings" href="#settings"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span>Settings</span></a>
         `;
       }
@@ -2275,6 +2475,7 @@
     view.innerHTML = PAGES[page]();
     if (window.KAAMSETU_VOICE && window.KAAMSETU_VOICE.enhance) window.KAAMSETU_VOICE.enhance(view);
     if (page === 'bill' && !viewingBill) recomputeBill();
+    if (page === 'admin-map') initAdminMap();
     if (!keepScroll) window.scrollTo({ top: 0 });
   }
 
@@ -2317,7 +2518,8 @@
     if (sk) {
       const val = e.target.value;
       const pos = e.target.selectionStart;
-      searchQuery[sk] = val;
+      if (sk === 'adminMap') mapSearch = val;
+      else searchQuery[sk] = val;
       route({ keepScroll: true });
       const nextInput = $(`[data-search="${sk}"]`);
       if (nextInput) {
@@ -2498,8 +2700,52 @@
     }
     else if (act === 'admin-refresh') {
       if (!isAdmin) return;
-      await Promise.all([refreshCustomRequests(), refreshAdminShops(), refreshNotifications()]);
+      await Promise.all([refreshCustomRequests(), refreshAdminShops(), refreshNotifications(), refreshShopLocations()]);
       toast('Data refreshed ✓');
+      route({ keepScroll: true });
+    }
+    else if (act === 'admin-map-area') {
+      if (!isAdmin) return;
+      mapAreaFilter = el.dataset.val || '';
+      route({ keepScroll: true });
+    }
+    else if (act === 'admin-map-focus') {
+      if (!isAdmin) return;
+      const m = adminMapMarkers[el.dataset.id];
+      const mapEl = $('#admin-shops-map');
+      if (mapEl && typeof mapEl.scrollIntoView === 'function') mapEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      if (m && adminMapInstance) {
+        adminMapInstance.setView(m.getLatLng(), 15, { animate: true });
+        m.openPopup();
+      }
+    }
+    else if (act === 'admin-locate-missing') {
+      if (!isAdmin || mapGeocoding) return;
+      const missing = getAllMapShops().filter(s => s.userId && (s.address || s.city || s.area || s.pincode) && (s.lat == null || s.lng == null));
+      if (!missing.length) return toast('All shops with addresses are already pinned.');
+      mapGeocoding = true;
+      route({ keepScroll: true });
+      let found = 0;
+      for (const s of missing) {
+        const q = [s.address, s.area, s.city, s.pincode, 'India'].filter(Boolean).join(', ');
+        try {
+          const geo = await Remote.geocodeAddress(q);
+          if (!geo && (s.area || s.city || s.pincode)) {
+            const fallbackQ = [s.area, s.city, s.pincode, 'India'].filter(Boolean).join(', ');
+            const g2 = await Remote.geocodeAddress(fallbackQ);
+            if (g2) {
+              await Remote.upsertShopLocation(Object.assign({}, s, g2));
+              found++;
+            }
+          } else if (geo) {
+            await Remote.upsertShopLocation(Object.assign({}, s, geo));
+            found++;
+          }
+        } catch (err) { /* skip failed row */ }
+      }
+      await refreshShopLocations();
+      mapGeocoding = false;
+      toast(found ? `Pinned ${found} shop${found === 1 ? '' : 's'} on the map ✓` : 'Could not find coordinates for those addresses.');
       route({ keepScroll: true });
     }
     else if (act === 'admin-msg-shop') {
@@ -3258,11 +3504,39 @@
     }
     else if (kind === 'profile') {
       const name = f.name.trim(), shop = f.shop.trim(), gst = (f.gst || '').trim().toUpperCase();
+      const phone = (f.phone || '').trim();
+      const address = (f.address || '').trim();
+      const area = (f.area || '').trim();
+      const city = (f.city || '').trim();
+      const pincode = (f.pincode || '').trim();
       if (!name || !shop) return toast('Name and shop name are required.');
       if (gst && !KS.GSTIN.test(gst)) return toast('GST number looks incorrect (15 characters). Leave it blank if not registered.');
       try {
         await Auth.updateProfile({ name, shop, gst });
-        user.name = name; user.shop = shop; user.gst = gst; paintShell(); toast('Profile updated ✓'); route();
+        user.name = name; user.shop = shop; user.gst = gst;
+        if (phone || address || area || city || pincode) {
+          let lat = null, lng = null;
+          const q = [address, area, city, pincode, 'India'].filter(Boolean).join(', ');
+          if (q && typeof Remote.geocodeAddress === 'function') {
+            try {
+              const geo = await Remote.geocodeAddress(q)
+                || ((area || city || pincode) ? await Remote.geocodeAddress([area, city, pincode, 'India'].filter(Boolean).join(', ')) : null);
+              if (geo) { lat = geo.lat; lng = geo.lng; }
+            } catch (err) { /* ignore geocode errors */ }
+          }
+          const locObj = { userId: user.id, email: user.email || '', shopName: shop, ownerName: name, phone, address, area, city, pincode, lat, lng };
+          MY_LOC = locObj;
+          saveLocLocal(locObj);
+          if (cloud && typeof Remote.upsertShopLocation === 'function') {
+            try { await Remote.upsertShopLocation(locObj); } catch (err) { /* keep local copy */ }
+          }
+          paintShell();
+          toast(lat != null ? 'Profile saved & shop pinned on map ✓' : 'Profile & address saved ✓');
+        } else {
+          paintShell();
+          toast('Profile updated ✓');
+        }
+        route();
       } catch (err) { toast(err.message || 'Could not update profile.'); }
     }
   });
@@ -3286,7 +3560,8 @@
             Store.save(user.id, D);
           }).catch(() => {}),
           refreshCustomRequests(),
-          refreshNotifications()
+          refreshNotifications(),
+          refreshShopLocations()
         ];
         if (billsCloud) {
           tasks.push(Remote.loadBills().then(rows => {

@@ -996,6 +996,22 @@ footer{background:#fff}
 .adm-poster-thumb{width:52px;height:52px;border-radius:8px;object-fit:cover;border:1px solid var(--line);display:block}
 .poster-actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 
+/* Admin Shops Map & Shopkeeper Address Banner */
+.map-canvas{
+  width:100%;height:440px;border-radius:14px;overflow:hidden;
+  border:1px solid var(--line);background:#eef2f7;z-index:1;
+}
+.map-area-pills{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.addr-banner{
+  display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;
+  padding:12px 16px;margin-bottom:16px;border-radius:14px;
+  background:linear-gradient(135deg,#eff6ff 0%,#ecfdf5 100%);
+  border:1px solid #bfdbfe;color:var(--ink);
+}
+@media (max-width:640px){
+  .map-canvas{height:340px}
+}
+
 @media (prefers-reduced-motion:reduce){
   #view,.ledger,.metric,.kpi,.btn,.modal,.sidebar,.scan-spinner{animation:none!important;transition:none!important}
 }

@@ -413,5 +413,56 @@ create policy posters_admin_delete on storage.objects
     and lower(coalesce(auth.jwt() ->> 'email', '')) = 'pradeepkumarkumar0780@gmail.com'
   );
 
+-- ---------- shop_locations (Shopkeeper addresses & map coordinates for Admin Map) ----------
+create table if not exists public.shop_locations (
+  user_id     uuid primary key default auth.uid() references auth.users(id) on delete cascade,
+  email       text not null default '',
+  shop_name   text not null default '',
+  owner_name  text not null default '',
+  phone       text not null default '',
+  address     text not null default '',
+  area        text not null default '',
+  city        text not null default '',
+  pincode     text not null default '',
+  lat         double precision,
+  lng         double precision,
+  updated_at  timestamptz not null default now()
+);
+
+create index if not exists shop_locations_area on public.shop_locations (area, city);
+
+alter table public.shop_locations enable row level security;
+
+drop policy if exists shop_locations_select_own_or_admin on public.shop_locations;
+create policy shop_locations_select_own_or_admin on public.shop_locations
+  for select using (
+    user_id = auth.uid()
+    or lower(coalesce(auth.jwt() ->> 'email', '')) = 'pradeepkumarkumar0780@gmail.com'
+  );
+
+drop policy if exists shop_locations_insert_own_or_admin on public.shop_locations;
+create policy shop_locations_insert_own_or_admin on public.shop_locations
+  for insert with check (
+    user_id = auth.uid()
+    or lower(coalesce(auth.jwt() ->> 'email', '')) = 'pradeepkumarkumar0780@gmail.com'
+  );
+
+drop policy if exists shop_locations_update_own_or_admin on public.shop_locations;
+create policy shop_locations_update_own_or_admin on public.shop_locations
+  for update using (
+    user_id = auth.uid()
+    or lower(coalesce(auth.jwt() ->> 'email', '')) = 'pradeepkumarkumar0780@gmail.com'
+  ) with check (
+    user_id = auth.uid()
+    or lower(coalesce(auth.jwt() ->> 'email', '')) = 'pradeepkumarkumar0780@gmail.com'
+  );
+
+drop policy if exists shop_locations_delete_admin on public.shop_locations;
+create policy shop_locations_delete_admin on public.shop_locations
+  for delete using (
+    lower(coalesce(auth.jwt() ->> 'email', '')) = 'pradeepkumarkumar0780@gmail.com'
+  );
+
+
 
 
