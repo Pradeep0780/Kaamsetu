@@ -642,15 +642,15 @@
     const keys = lastSix(), S = keys.map(stats), c = S[5], p = S[4];
     const ch = change(c.lend, p.lend, keys[4], 'neutral');
     const ls = loanSummary(D.loans, T);
-    const allLend = filterRows(D.loans.filter(l => l.kind === 'lend'), searchQuery.lend, ['party', 'note', 'date', 'due']);
-    const allBorrow = filterRows(D.loans.filter(l => l.kind === 'borrow'), searchQuery.lend, ['party', 'note', 'date', 'due']);
+    const allLend = filterRows(D.loans.filter(l => l.kind === 'lend'), searchQuery.lend, ['party', 'phone', 'note', 'date', 'due']);
+    const allBorrow = filterRows(D.loans.filter(l => l.kind === 'borrow'), searchQuery.lend, ['party', 'phone', 'note', 'date', 'due']);
     const status = l => {
       const o = loanOut(l);
       if (o <= 0) return '<span class="badge b-good">Settled</span>';
       if (l.due && l.due < T) return '<span class="badge b-bad">Overdue</span>';
       return '<span class="badge b-warn">Pending</span>';
     };
-    const waUrl = l => `https://wa.me/?text=${encodeURIComponent(whatsappReminderText(user.shop, l, loanOut(l), currentLang()))}`;
+    const waUrl = l => waPhoneUrl(l.phone, buildOverdueWaText(Object.assign({}, l, { out: Math.max(0, loanOut(l)) })));
     const table = (list, role) => list.length ? `<div class="table-wrap"><table>
       <thead><tr><th>${role === 'lend' ? 'Customer' : 'Supplier'}</th><th>Date</th><th>Due</th><th class="num">Amount</th><th class="num">Outstanding</th><th>Status</th><th>Record repayment</th><th></th></tr></thead>
       <tbody>${list.map(l => {
@@ -659,7 +659,7 @@
         const isOpen = expandedLoans.has(l.id);
         return `<tr>
           <td>
-            <b>${esc(l.party)}</b>${l.note ? `<div class="small muted">${esc(l.note)}</div>` : ''}
+            <b>${esc(l.party)}</b>${l.phone ? `<div class="small muted">📱 ${esc(l.phone)}</div>` : ''}${l.note ? `<div class="small muted">${esc(l.note)}</div>` : ''}
             ${reps.length ? `<button class="link-btn" data-act="toggle-repay" data-id="${l.id}" type="button">${isOpen ? 'Hide' : 'View'} ${reps.length} payment${reps.length === 1 ? '' : 's'}</button>` : ''}
             ${isOpen && reps.length ? `<ul class="repay-hist">${reps.map(r => `<li><span>${esc(r.date)}</span><b>${money(r.amount)}</b></li>`).join('')}</ul>` : ''}
           </td>
@@ -671,7 +671,7 @@
               <input name="amount" type="number" min="1" step="1" placeholder="₹ amount" required aria-label="Repayment amount" data-mic="number">
               <button class="btn sm" type="submit">Record</button></form>` : '<span class="small muted">—</span>'}</td>
           <td class="num actions-cell">
-            ${role === 'lend' && out > 0 ? `<a class="btn wa sm" href="${waUrl(l)}" target="_blank" rel="noopener" title="Send WhatsApp reminder">WhatsApp</a>` : ''}
+            ${role === 'lend' && out > 0 ? `<a class="btn wa sm" href="${waUrl(l)}" target="_blank" rel="noopener" title="${l.phone ? 'Send WhatsApp reminder to ' + esc(l.phone) : 'Send WhatsApp reminder (add phone in Edit)'}">WhatsApp</a>` : ''}
             <button class="btn ghost sm" data-act="edit-tx" data-kind="loan" data-id="${l.id}">Edit</button>
             <button class="btn ghost sm" data-act="del-loan" data-id="${l.id}">Delete</button>
           </td></tr>`;
@@ -696,6 +696,7 @@
                 <option value="borrow">I owe supplier</option>
               </select></div>
             <div class="field"><label for="ln-party">Customer or supplier name</label><input id="ln-party" name="party" required placeholder="Name or firm" data-mic="text"></div>
+            <div class="field"><label for="ln-phone">Phone number (WhatsApp)</label><input id="ln-phone" name="phone" type="tel" maxlength="20" placeholder="e.g. 9876543210"></div>
             <div class="grid2">
               <div class="field"><label for="ln-amt">Amount (₹)</label><input id="ln-amt" name="amount" type="number" min="1" step="1" required data-mic="number"></div>
               <div class="field"><label for="ln-date">Date</label><input id="ln-date" name="date" type="date" value="${T}"></div>
@@ -2322,6 +2323,7 @@
       title = 'Edit credit record';
       body = `
         <div class="field"><label>Customer or supplier name</label><input name="party" required value="${esc(rec.party)}"></div>
+        <div class="field"><label>Phone number (WhatsApp)</label><input name="phone" type="tel" maxlength="20" placeholder="e.g. 9876543210" value="${esc(rec.phone || '')}"></div>
         <div class="grid2">
           <div class="field"><label>Amount (₹)</label><input name="amount" type="number" min="1" step="1" required value="${rec.amount}"></div>
           <div class="field"><label>Date</label><input name="date" type="date" value="${esc(rec.date)}"></div>
@@ -2415,32 +2417,44 @@
       .sort((a, b) => b.days - a.days || b.out - a.out);
   }
 
+  function waPhoneUrl(phone, text) {
+    const digits = String(phone || '').replace(/\D/g, '');
+    const target = digits ? (digits.length === 10 ? '91' + digits : digits) : '';
+    return `https://wa.me/${target}?text=${encodeURIComponent(text || '')}`;
+  }
+
   function buildOverdueWaText(l) {
     const loc = myShopLocation() || {};
     const phone = String(loc.phone || '').trim();
     const upi = String(PREFS.upiId || '').trim();
-    const upiHref = upiPayUrl(upi, user.shop, l.out, `Credit due ${l.party}`);
+    const out = Math.max(0, Number(l.out != null ? l.out : loanOut(l)));
+    const upiHref = upiPayUrl(upi, user.shop, out, `Credit due ${l.party}`);
     const qrLink = upiHref ? qrImgUrl(upiHref) : '';
     const lang = currentLang();
+    const isOverdue = !!(l.days && l.due);
     if (lang === 'hi') {
       const lines = [
         `नमस्ते ${l.party} जी,`,
-        `${user.shop} से विनम्र याद दिलाना चाहते हैं कि आपका ₹${Math.round(l.out)} का उधार बकाया है (देय तिथि: ${l.due}, ${l.days} दिन बाकी)।`,
-        `कृपया जल्द भुगतान कर दें।`
+        isOverdue
+          ? `${user.shop} से विनम्र याद दिलाना चाहते हैं कि आपका ₹${Math.round(out)} का उधार बकाया है (देय तिथि: ${l.due}, ${l.days} दिन बाकी)।`
+          : `${user.shop} से विनम्र याद दिलाना चाहते हैं कि आपका ₹${Math.round(out)} का उधार बकाया है${l.due ? ` (देय तिथि: ${l.due})` : ''}।`,
+        `कृपया नीचे दिए गए UPI ID या फ़ोन नंबर पर ₹${Math.round(out)} का भुगतान कर दें:`
       ];
-      if (phone) lines.push(`फ़ोन / Pay: ${phone}`);
-      if (upi) lines.push(`UPI ID: ${upi}`);
+      if (phone) lines.push(`दुकानदार फ़ोन नंबर: ${phone}`);
+      if (upi) lines.push(`UPI ID (इस पर भुगतान करें): ${upi}`);
       if (qrLink) lines.push(`QR Code से भुगतान करें: ${qrLink}`);
       lines.push('धन्यवाद!');
       return lines.join('\n');
     }
     const lines = [
       `Hello ${l.party},`,
-      `Gentle reminder from ${user.shop}: your payment of ₹${Math.round(l.out)} is overdue (due date: ${l.due}, ${l.days} day${l.days === 1 ? '' : 's'} past due).`,
-      `Please clear the pending amount at your earliest convenience.`
+      isOverdue
+        ? `Gentle reminder from ${user.shop}: your due amount of ₹${Math.round(out)} is overdue (due date: ${l.due}, ${l.days} day${l.days === 1 ? '' : 's'} past due).`
+        : `Gentle reminder from ${user.shop}: your pending due amount is ₹${Math.round(out)}${l.due ? ` (due date: ${l.due})` : ''}.`,
+      `Please pay ₹${Math.round(out)} using the shopkeeper's payment details below:`
     ];
-    if (phone) lines.push(`Phone / Pay: ${phone}`);
-    if (upi) lines.push(`UPI ID: ${upi}`);
+    if (phone) lines.push(`Shopkeeper Phone: ${phone}`);
+    if (upi) lines.push(`Shopkeeper UPI ID (please pay here): ${upi}`);
     if (qrLink) lines.push(`Scan QR Code to pay: ${qrLink}`);
     lines.push('Thank you!');
     return lines.join('\n');
@@ -2654,15 +2668,17 @@
         ${overdue.length ? `<div class="ai-overdue-list">
           ${overdue.map(l => {
             const msg = buildOverdueWaText(l);
-            const waHref = `https://wa.me/?text=${encodeURIComponent(msg)}`;
+            const waHref = waPhoneUrl(l.phone, msg);
             return `<div class="ai-overdue-item">
               <div>
                 <b>${esc(l.party)}</b> <span class="badge b-bad">${l.days}d overdue</span>
                 <div class="small muted">Due ${esc(l.due)} · Pending: <b class="bad">${money(l.out)}</b></div>
+                <div class="small muted">${l.phone ? `Lender Phone: <b>${esc(l.phone)}</b>` : 'No lender phone saved yet — click Add Phone to send directly'}</div>
               </div>
               <div class="poster-actions">
+                <button class="btn ghost sm" data-act="edit-tx" data-kind="loan" data-id="${esc(l.id)}" type="button">${l.phone ? 'Edit Phone' : 'Add Phone'}</button>
                 <button class="btn ghost sm" data-act="ai-copy-wa" data-id="${esc(l.id)}" type="button">Copy Message</button>
-                <a class="btn wa sm" href="${waHref}" target="_blank" rel="noopener">Send on WhatsApp</a>
+                <a class="btn wa sm" href="${waHref}" target="_blank" rel="noopener">${l.phone ? 'Send on WhatsApp' : 'Open WhatsApp'}</a>
               </div>
             </div>`;
           }).join('')}
@@ -3592,7 +3608,7 @@
         const rec = D.loans.find(x => x.id === editing.id);
         const amount = Number(f.amount);
         if (!rec || !f.party.trim() || !(amount > 0)) return toast('Enter a customer or supplier name and a valid amount.');
-        rec.party = f.party.trim(); rec.amount = amount; rec.date = f.date || rec.date; rec.due = f.due || ''; rec.note = (f.note || '').trim();
+        rec.party = f.party.trim(); rec.phone = (f.phone || '').trim(); rec.amount = amount; rec.date = f.date || rec.date; rec.due = f.due || ''; rec.note = (f.note || '').trim();
       } else if (editing.kind === 'stock') {
         const rec = STOCK.find(x => x.id === editing.id);
         if (!rec || !f.name.trim()) return toast('Enter a valid item name.');
@@ -3637,7 +3653,7 @@
     else if (kind === 'loan') {
       const amount = Number(f.amount);
       if (!f.party.trim() || !(amount > 0)) return toast('Enter a customer or supplier name and a valid amount.');
-      D.loans.push({ id: uid(), kind: f.kind, party: f.party.trim(), amount, date: f.date || today(), due: f.due || '', note: (f.note || '').trim(), repayments: [] });
+      D.loans.push({ id: uid(), kind: f.kind, party: f.party.trim(), phone: (f.phone || '').trim(), amount, date: f.date || today(), due: f.due || '', note: (f.note || '').trim(), repayments: [] });
       save(); toast('Credit record saved ✓'); route();
     }
     else if (kind === 'repay') {

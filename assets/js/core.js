@@ -191,9 +191,9 @@
       to: x => ({ id: x.id, date: x.date, title: x.title, category: x.category || 'Equipment', amount: num(x.amount) })
     },
     loans: {
-      from: r => ({ id: r.id, kind: r.kind, party: r.party, amount: num(r.amount), date: r.date, due: r.due || '', note: r.note || '',
+      from: r => ({ id: r.id, kind: r.kind, party: r.party, phone: r.phone || '', amount: num(r.amount), date: r.date, due: r.due || '', note: r.note || '',
         repayments: (r.repayments || []).map(p => ({ date: p.date, amount: num(p.amount) })) }),
-      to: x => ({ id: x.id, kind: x.kind, party: x.party, amount: num(x.amount), date: x.date, due: x.due || null, note: x.note || '', repayments: x.repayments || [] })
+      to: x => ({ id: x.id, kind: x.kind, party: x.party, phone: x.phone || '', amount: num(x.amount), date: x.date, due: x.due || null, note: x.note || '', repayments: x.repayments || [] })
     }
   };
 
