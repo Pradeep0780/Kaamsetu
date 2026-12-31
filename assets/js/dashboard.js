@@ -648,9 +648,20 @@
       const o = loanOut(l);
       if (o <= 0) return '<span class="badge b-good">Settled</span>';
       if (l.due && l.due < T) return '<span class="badge b-bad">Overdue</span>';
+      if (l.due && l.due === T) return '<span class="badge b-bad">Due Today</span>';
       return '<span class="badge b-warn">Pending</span>';
     };
     const waUrl = l => waPhoneUrl(l.phone, buildOverdueWaText(Object.assign({}, l, { out: Math.max(0, loanOut(l)) })));
+    const dueAlerts = getOverdueLenders();
+    const upcomingDeadlines = (D.loans || [])
+      .filter(l => l && l.kind === 'lend' && loanOut(l) > 0 && l.due && l.due > T)
+      .map(l => ({
+        l,
+        out: Math.max(0, loanOut(l)),
+        left: Math.max(1, Math.round((new Date(l.due) - new Date(T)) / 86400000))
+      }))
+      .sort((a, b) => a.left - b.left || b.out - a.out)
+      .slice(0, 5);
     const table = (list, role) => list.length ? `<div class="table-wrap"><table>
       <thead><tr><th>${role === 'lend' ? 'Customer' : 'Supplier'}</th><th>Date</th><th>Due</th><th class="num">Amount</th><th class="num">Outstanding</th><th>Status</th><th>Record repayment</th><th></th></tr></thead>
       <tbody>${list.map(l => {
@@ -679,12 +690,12 @@
       </tbody></table></div>` : '<div class="empty">No records yet.</div>';
 
     return `
-      ${pageHead('Lend', 'Credit you give customers, and credit your suppliers give you', monthPicker('lend'))}
+      ${pageHead('Lend', 'Credit you give customers, payment deadlines, and instant WhatsApp alerts', monthPicker('lend'))}
       <div class="kpis kpis-4">
         ${kpi('Lent this month', money(c.lend), `Compared: <span class="badge ${ch.cls}">${ch.txt}</span>`, '', 'k-amber')}
         ${kpi('Customers owe', money(ls.outCustomers), `${money(c.collected)} collected this month`, '', 'k-blue')}
         ${kpi('Supplier credit', money(ls.outSuppliers), 'Yet to be paid', ls.outSuppliers ? 'bad' : '', 'k-red')}
-        ${kpi('Overdue', ls.overdueCount, ls.overdueCount ? `${money(ls.overdueAmount)} past due` : 'Customer payments past due', ls.overdueCount ? 'bad' : 'good', 'k-green')}
+        ${kpi('Due / Overdue', dueAlerts.length, dueAlerts.length ? `${money(dueAlerts.reduce((a, x) => a + x.out, 0))} ready to message` : 'All deadlines clear', dueAlerts.length ? 'bad' : 'good', 'k-green')}
       </div>
       <div class="grid-side">
         <div class="card">
@@ -701,12 +712,65 @@
               <div class="field"><label for="ln-amt">Amount (₹)</label><input id="ln-amt" name="amount" type="number" min="1" step="1" required data-mic="number"></div>
               <div class="field"><label for="ln-date">Date</label><input id="ln-date" name="date" type="date" value="${T}"></div>
             </div>
-            <div class="field"><label for="ln-due">Due date</label><input id="ln-due" name="due" type="date"></div>
+            <div style="border:1px solid var(--line);border-radius:12px;padding:12px;margin:6px 0 12px;background:var(--bg)">
+              <div class="small" style="font-weight:700;margin-bottom:8px">Payment deadline (Pay within / अंतिम तिथि)</div>
+              <div class="ai-chips" style="margin-bottom:10px">
+                <button class="ai-chip" data-act="set-due-days" data-days="3" type="button">+3 days</button>
+                <button class="ai-chip" data-act="set-due-days" data-days="7" type="button">+7 days</button>
+                <button class="ai-chip" data-act="set-due-days" data-days="15" type="button">+15 days</button>
+                <button class="ai-chip" data-act="set-due-days" data-days="30" type="button">+30 days</button>
+              </div>
+              <div class="grid2">
+                <div class="field" style="margin-bottom:0"><label for="ln-days">Pay within (days)</label><input id="ln-days" data-role="due-days" type="number" min="0" max="3650" placeholder="e.g. 7"></div>
+                <div class="field" style="margin-bottom:0"><label for="ln-due">Due date</label><input id="ln-due" name="due" type="date"></div>
+              </div>
+            </div>
             <div class="field"><label for="ln-note">Note</label><input id="ln-note" name="note" placeholder="Optional" data-mic="text"></div>
             <button class="btn full" type="submit">Save credit record</button>
           </form>
         </div>
         <div class="stack">
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <h3>Payment Deadlines &amp; Instant WhatsApp Alerts</h3>
+                <p class="small muted" style="margin:2px 0 0">As soon as the deadline arrives or passes, send WhatsApp directly — highest amounts shown first</p>
+              </div>
+              <span class="badge ${dueAlerts.length ? 'b-bad' : 'b-good'}">${dueAlerts.length} due now</span>
+            </div>
+            ${dueAlerts.length ? `<div class="ai-overdue-list">
+              ${dueAlerts.map(l => {
+                const msg = buildOverdueWaText(l);
+                const waHref = waPhoneUrl(l.phone, msg);
+                const highAmt = l.out >= 5000;
+                return `<div class="ai-overdue-item">
+                  <div>
+                    <b>${esc(l.party)}</b>
+                    <span class="badge b-bad">${l.days === 0 ? 'Due Today' : `${l.days}d overdue`}</span>
+                    ${highAmt ? `<span class="badge b-warn">High Amount</span>` : ''}
+                    <div class="small muted">Deadline: <b>${esc(l.due)}</b> · Due: <b class="bad">${money(l.out)}</b></div>
+                    <div class="small muted">${l.phone ? `Lender Phone: <b>${esc(l.phone)}</b>` : 'No phone saved — click Edit to add'}</div>
+                  </div>
+                  <div class="poster-actions">
+                    <button class="btn ghost sm" data-act="edit-tx" data-kind="loan" data-id="${esc(l.id)}" type="button">${l.phone ? 'Edit' : 'Add Phone'}</button>
+                    <a class="btn wa sm" href="${waHref}" target="_blank" rel="noopener">${l.phone ? 'Send on WhatsApp' : 'Open WhatsApp'}</a>
+                  </div>
+                </div>`;
+              }).join('')}
+            </div>` : `<div class="empty">No payments are due or overdue right now. Set a payment deadline (e.g. +7 days or a due date) on the left to track alerts here.</div>`}
+            ${upcomingDeadlines.length ? `<div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--line)">
+              <div class="small" style="font-weight:700;margin-bottom:8px">Upcoming Deadlines</div>
+              <div class="ai-overdue-list">
+                ${upcomingDeadlines.map(u => `<div class="ai-overdue-item" style="padding:10px 12px">
+                  <div>
+                    <b>${esc(u.l.party)}</b> <span class="badge b-info">${u.left}d left</span>
+                    <div class="small muted">Pay by <b>${esc(u.l.due)}</b> · ${money(u.out)}${u.l.phone ? ` · 📱 ${esc(u.l.phone)}` : ''}</div>
+                  </div>
+                  <button class="btn ghost sm" data-act="edit-tx" data-kind="loan" data-id="${esc(u.l.id)}" type="button">Edit Date</button>
+                </div>`).join('')}
+              </div>
+            </div>` : ''}
+          </div>
           <div class="card">
             <div class="card-head"><h3>Lent to customers · last 6 months</h3></div>
             ${miniBars(S.map(s => s.lend), keys.map(shortMonth), COLORS.lend, 5)}
@@ -2328,7 +2392,19 @@
           <div class="field"><label>Amount (₹)</label><input name="amount" type="number" min="1" step="1" required value="${rec.amount}"></div>
           <div class="field"><label>Date</label><input name="date" type="date" value="${esc(rec.date)}"></div>
         </div>
-        <div class="field"><label>Due date</label><input name="due" type="date" value="${esc(rec.due || '')}"></div>
+        <div style="border:1px solid var(--line);border-radius:12px;padding:12px;margin:6px 0 12px;background:var(--bg)">
+          <div class="small" style="font-weight:700;margin-bottom:8px">Payment deadline (Pay within / अंतिम तिथि)</div>
+          <div class="ai-chips" style="margin-bottom:10px">
+            <button class="ai-chip" data-act="set-due-days" data-days="3" type="button">+3 days</button>
+            <button class="ai-chip" data-act="set-due-days" data-days="7" type="button">+7 days</button>
+            <button class="ai-chip" data-act="set-due-days" data-days="15" type="button">+15 days</button>
+            <button class="ai-chip" data-act="set-due-days" data-days="30" type="button">+30 days</button>
+          </div>
+          <div class="grid2">
+            <div class="field" style="margin-bottom:0"><label>Pay within (days)</label><input data-role="due-days" type="number" min="0" max="3650" placeholder="e.g. 7"></div>
+            <div class="field" style="margin-bottom:0"><label>Due date</label><input name="due" type="date" value="${esc(rec.due || '')}"></div>
+          </div>
+        </div>
         <div class="field"><label>Note</label><input name="note" value="${esc(rec.note || '')}"></div>`;
     } else if (kind === 'stock') {
       rec = STOCK.find(x => x.id === id); if (!rec) return;
@@ -2408,13 +2484,13 @@
 
   function getOverdueLenders() {
     return (D.loans || [])
-      .filter(l => l && l.kind === 'lend' && loanOut(l) > 0 && l.due && l.due < T)
+      .filter(l => l && l.kind === 'lend' && loanOut(l) > 0 && l.due && l.due <= T)
       .map(l => {
         const out = Math.max(0, loanOut(l));
-        const days = Math.max(1, Math.round((new Date(T) - new Date(l.due)) / 86400000));
+        const days = Math.max(0, Math.round((new Date(T) - new Date(l.due)) / 86400000));
         return Object.assign({}, l, { out, days });
       })
-      .sort((a, b) => b.days - a.days || b.out - a.out);
+      .sort((a, b) => b.out - a.out || b.days - a.days);
   }
 
   function waPhoneUrl(phone, text) {
@@ -2431,13 +2507,16 @@
     const upiHref = upiPayUrl(upi, user.shop, out, `Credit due ${l.party}`);
     const qrLink = upiHref ? qrImgUrl(upiHref) : '';
     const lang = currentLang();
-    const isOverdue = !!(l.days && l.due);
+    const isOverdue = !!(l.days && l.days > 0 && l.due);
+    const isDueToday = !!(l.due && l.due === T);
     if (lang === 'hi') {
       const lines = [
         `नमस्ते ${l.party} जी,`,
         isOverdue
-          ? `${user.shop} से विनम्र याद दिलाना चाहते हैं कि आपका ₹${Math.round(out)} का उधार बकाया है (देय तिथि: ${l.due}, ${l.days} दिन बाकी)।`
-          : `${user.shop} से विनम्र याद दिलाना चाहते हैं कि आपका ₹${Math.round(out)} का उधार बकाया है${l.due ? ` (देय तिथि: ${l.due})` : ''}।`,
+          ? `${user.shop} से विनम्र याद दिलाना चाहते हैं कि आपका ₹${Math.round(out)} का उधार बकाया है (देय तिथि: ${l.due}, ${l.days} दिन लेट)।`
+          : isDueToday
+            ? `${user.shop} से विनम्र याद दिलाना चाहते हैं कि आपका ₹${Math.round(out)} का भुगतान आज (${l.due}) अंतिम तिथि है।`
+            : `${user.shop} से विनम्र याद दिलाना चाहते हैं कि आपका ₹${Math.round(out)} का उधार बकाया है${l.due ? ` (देय तिथि: ${l.due})` : ''}।`,
         `कृपया नीचे दिए गए UPI ID या फ़ोन नंबर पर ₹${Math.round(out)} का भुगतान कर दें:`
       ];
       if (phone) lines.push(`दुकानदार फ़ोन नंबर: ${phone}`);
@@ -2450,7 +2529,9 @@
       `Hello ${l.party},`,
       isOverdue
         ? `Gentle reminder from ${user.shop}: your due amount of ₹${Math.round(out)} is overdue (due date: ${l.due}, ${l.days} day${l.days === 1 ? '' : 's'} past due).`
-        : `Gentle reminder from ${user.shop}: your pending due amount is ₹${Math.round(out)}${l.due ? ` (due date: ${l.due})` : ''}.`,
+        : isDueToday
+          ? `Gentle reminder from ${user.shop}: your due amount of ₹${Math.round(out)} is due today (${l.due}).`
+          : `Gentle reminder from ${user.shop}: your pending due amount is ₹${Math.round(out)}${l.due ? ` (due date: ${l.due})` : ''}.`,
       `Please pay ₹${Math.round(out)} using the shopkeeper's payment details below:`
     ];
     if (phone) lines.push(`Shopkeeper Phone: ${phone}`);
@@ -2671,7 +2752,9 @@
             const waHref = waPhoneUrl(l.phone, msg);
             return `<div class="ai-overdue-item">
               <div>
-                <b>${esc(l.party)}</b> <span class="badge b-bad">${l.days}d overdue</span>
+                <b>${esc(l.party)}</b>
+                <span class="badge b-bad">${l.days === 0 ? 'Due Today' : `${l.days}d overdue`}</span>
+                ${l.out >= 5000 ? `<span class="badge b-warn">High Amount</span>` : ''}
                 <div class="small muted">Due ${esc(l.due)} · Pending: <b class="bad">${money(l.out)}</b></div>
                 <div class="small muted">${l.phone ? `Lender Phone: <b>${esc(l.phone)}</b>` : 'No lender phone saved yet — click Add Phone to send directly'}</div>
               </div>
@@ -3552,6 +3635,23 @@
       if (sb) setDrawer(!sb.classList.contains('open'));
     }
     else if (act === 'close-sidebar') { setDrawer(false); }
+    else if (act === 'set-due-days') {
+      const form = el.closest('form');
+      const days = Math.max(0, Number(el.dataset.days) || 0);
+      if (form) {
+        const baseInput = form.querySelector('input[name="date"]');
+        const baseStr = (baseInput && baseInput.value) ? baseInput.value : today();
+        const dt = new Date(baseStr + 'T00:00:00');
+        dt.setDate(dt.getDate() + days);
+        const y = dt.getFullYear();
+        const m = String(dt.getMonth() + 1).padStart(2, '0');
+        const d = String(dt.getDate()).padStart(2, '0');
+        const dueInput = form.querySelector('input[name="due"]');
+        const daysInput = form.querySelector('input[data-role="due-days"]');
+        if (dueInput) dueInput.value = `${y}-${m}-${d}`;
+        if (daysInput) daysInput.value = String(days);
+      }
+    }
     else if (act === 'ai-chip') {
       const q = el.dataset.q || '';
       if (q) askAiQuestion(q);
@@ -3579,6 +3679,25 @@
       await Auth.signOut();
       location.replace('index.html');
     }
+  });
+
+  document.addEventListener('input', e => {
+    const inp = e.target;
+    if (!inp || inp.dataset.role !== 'due-days') return;
+    const form = inp.closest('form');
+    if (!form) return;
+    const val = String(inp.value || '').trim();
+    if (val === '') return;
+    const days = Math.max(0, Number(val) || 0);
+    const baseInput = form.querySelector('input[name="date"]');
+    const baseStr = (baseInput && baseInput.value) ? baseInput.value : today();
+    const dt = new Date(baseStr + 'T00:00:00');
+    dt.setDate(dt.getDate() + days);
+    const y = dt.getFullYear();
+    const m = String(dt.getMonth() + 1).padStart(2, '0');
+    const d = String(dt.getDate()).padStart(2, '0');
+    const dueInput = form.querySelector('input[name="due"]');
+    if (dueInput) dueInput.value = `${y}-${m}-${d}`;
   });
 
   document.addEventListener('submit', async e => {
