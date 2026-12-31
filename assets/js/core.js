@@ -284,6 +284,7 @@
         hours: r.hours || '', upiId: r.upi_id || '', itemsText: r.items_text || '',
         notes: r.notes || '', status: r.status || 'pending',
         adminNote: r.admin_note || '', deliveryUrl: r.delivery_url || '',
+        posterUrl: r.poster_url || '',
         createdAt: r.created_at || '', updatedAt: r.updated_at || ''
       }));
     },
@@ -316,6 +317,7 @@
       if (patch.status != null) payload.status = patch.status;
       if (patch.adminNote != null) payload.admin_note = patch.adminNote;
       if (patch.deliveryUrl != null) payload.delivery_url = patch.deliveryUrl;
+      if (patch.posterUrl != null) payload.poster_url = patch.posterUrl;
       const { error } = await sb().from('custom_requests').update(payload).eq('id', id);
       if (error) throw error;
     },
@@ -354,6 +356,18 @@
         requestsDone: num(r.requests_done)
       }));
     },
+    async uploadPoster(file, prefix = 'poster') {
+      if (!file) throw new Error('Please choose a poster image file.');
+      const extMap = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp', 'image/gif': 'gif' };
+      const ext = extMap[file.type] || String((file.name || '').split('.').pop() || 'png').toLowerCase().replace(/[^a-z0-9]/g, '') || 'png';
+      const safePrefix = String(prefix || 'poster').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 32) || 'poster';
+      const path = `${safePrefix}-${Date.now()}-${uid().slice(0, 8)}.${ext}`;
+      const bucket = sb().storage.from('posters');
+      const { error } = await bucket.upload(path, file, { contentType: file.type || 'image/png', upsert: true });
+      if (error) throw error;
+      const { data } = bucket.getPublicUrl(path);
+      return (data && data.publicUrl) || '';
+    },
     async loadNotifications() {
       const { data, error } = await sb().from('notifications').select('*').order('created_at', { ascending: false });
       if (error) throw error;
@@ -364,6 +378,7 @@
         title: r.title || '',
         body: r.body || '',
         tone: r.tone || 'info',
+        posterUrl: r.poster_url || '',
         senderEmail: r.sender_email || '',
         createdAt: r.created_at || ''
       }));
@@ -376,6 +391,7 @@
         title: row.title || '',
         body: row.body || '',
         tone: row.tone || 'info',
+        poster_url: row.posterUrl || '',
         sender_email: row.senderEmail || 'pradeepkumarkumar0780@gmail.com'
       };
       const { error } = await sb().from('notifications').insert(payload);

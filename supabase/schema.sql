@@ -368,4 +368,50 @@ create policy notifications_delete_admin on public.notifications
     lower(coalesce(auth.jwt() ->> 'email', '')) = 'pradeepkumarkumar0780@gmail.com'
   );
 
+-- ---------- posters storage & poster_url columns (Admin upload -> Shopkeeper view/download) ----------
+alter table public.custom_requests
+  add column if not exists poster_url text not null default '';
+
+alter table public.notifications
+  add column if not exists poster_url text not null default '';
+
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values (
+  'posters',
+  'posters',
+  true,
+  10485760,
+  array['image/png', 'image/jpeg', 'image/webp', 'image/gif']
+)
+on conflict (id) do nothing;
+
+drop policy if exists posters_public_read on storage.objects;
+create policy posters_public_read on storage.objects
+  for select using (bucket_id = 'posters');
+
+drop policy if exists posters_admin_insert on storage.objects;
+create policy posters_admin_insert on storage.objects
+  for insert with check (
+    bucket_id = 'posters'
+    and lower(coalesce(auth.jwt() ->> 'email', '')) = 'pradeepkumarkumar0780@gmail.com'
+  );
+
+drop policy if exists posters_admin_update on storage.objects;
+create policy posters_admin_update on storage.objects
+  for update using (
+    bucket_id = 'posters'
+    and lower(coalesce(auth.jwt() ->> 'email', '')) = 'pradeepkumarkumar0780@gmail.com'
+  ) with check (
+    bucket_id = 'posters'
+    and lower(coalesce(auth.jwt() ->> 'email', '')) = 'pradeepkumarkumar0780@gmail.com'
+  );
+
+drop policy if exists posters_admin_delete on storage.objects;
+create policy posters_admin_delete on storage.objects
+  for delete using (
+    bucket_id = 'posters'
+    and lower(coalesce(auth.jwt() ->> 'email', '')) = 'pradeepkumarkumar0780@gmail.com'
+  );
+
+
 

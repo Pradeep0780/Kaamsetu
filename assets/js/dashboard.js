@@ -918,6 +918,13 @@
               <span class="small muted">${esc(admDateTime(n.createdAt))}</span>
             </div>
             <p class="notif-body">${esc(n.body)}</p>
+            ${n.posterUrl ? `<div class="notif-poster">
+              <img class="poster-preview-img" src="${esc(n.posterUrl)}" alt="Shop poster" loading="lazy">
+              <div class="poster-actions">
+                <a class="btn ghost sm" href="${esc(n.posterUrl)}" target="_blank" rel="noopener">View Poster</a>
+                <a class="btn sm" href="${esc(n.posterUrl)}" download target="_blank" rel="noopener">Download Poster</a>
+              </div>
+            </div>` : ''}
           </article>`;
         }).join('')}
       </div>` : '<div class="empty">No notifications right now. Messages from Kaamsetu will appear here.</div>'}
@@ -1338,6 +1345,13 @@
                   <div class="small muted">${esc(KSB.needLabel(r.need))} · ${r.createdAt ? new Date(r.createdAt).toLocaleDateString(KS.lib.locale()) : ''}</div>
                   ${r.adminNote ? `<div class="req-admin-note"><b>Update:</b> ${esc(r.adminNote)}</div>` : ''}
                   ${r.deliveryUrl ? `<a class="btn sm" style="margin-top:8px" href="${esc(r.deliveryUrl)}" target="_blank" rel="noopener">Open Delivered Link</a>` : ''}
+                  ${r.posterUrl ? `<div class="notif-poster">
+                    <img class="poster-preview-img" src="${esc(r.posterUrl)}" alt="Delivered poster" loading="lazy">
+                    <div class="poster-actions">
+                      <a class="btn ghost sm" href="${esc(r.posterUrl)}" target="_blank" rel="noopener">View Poster</a>
+                      <a class="btn sm" href="${esc(r.posterUrl)}" download target="_blank" rel="noopener">Download Poster</a>
+                    </div>
+                  </div>` : ''}
                 </div>`;
               }).join('')}
             </div>` : `<div class="empty" style="padding:20px">No requests submitted yet. Fill the form on the left and click <b>Submit Request</b>.</div>`}
@@ -1426,11 +1440,15 @@
             ${r.itemsText ? `<div class="small muted" style="white-space:pre-line">${esc(r.itemsText.slice(0, 120))}${r.itemsText.length > 120 ? '…' : ''}</div>` : ''}
             ${r.notes ? `<div class="small muted" style="white-space:pre-line"><i>${esc(r.notes.slice(0, 100))}${r.notes.length > 100 ? '…' : ''}</i></div>` : ''}
             ${r.deliveryUrl ? `<div class="small" style="margin-top:4px"><a href="${esc(r.deliveryUrl)}" target="_blank" rel="noopener">Open Delivery Link</a></div>` : ''}
+            ${r.posterUrl ? `<div style="margin-top:6px"><a href="${esc(r.posterUrl)}" target="_blank" rel="noopener" title="Open uploaded poster"><img class="adm-poster-thumb" src="${esc(r.posterUrl)}" alt="Poster" loading="lazy"></a></div>` : ''}
             ${r.adminNote ? `<div class="small muted"><b>Note:</b> ${esc(r.adminNote)}</div>` : ''}
           </td>
           <td><span class="badge ${st.cls}">${esc(st.label)}</span></td>
           <td class="small muted">${esc(admDate(r.createdAt))}</td>
           <td class="num actions-cell">
+            <button class="btn ghost sm" data-act="admin-add-poster" data-id="${esc(r.id)}" type="button">${r.posterUrl ? 'Edit Poster' : 'Add Poster'}</button>
+            <button class="btn ghost sm" data-act="admin-add-url" data-id="${esc(r.id)}" type="button">${r.deliveryUrl ? 'Edit URL' : 'Add URL'}</button>
+            ${(r.status !== 'completed' && r.status !== 'delivered') ? `<button class="btn sm" data-act="admin-mark-done" data-id="${esc(r.id)}" type="button">Done</button>` : ''}
             <button class="btn ghost sm" data-act="admin-manage-req" data-id="${esc(r.id)}" type="button">Manage</button>
             <button class="btn ghost sm" data-act="admin-del-req" data-id="${esc(r.id)}" type="button">Delete</button>
           </td>
@@ -1451,7 +1469,12 @@
               <div class="small muted">${esc(KSB.needLabel(r.need))} · ${esc(r.ownerName || 'Owner')} · ${esc(r.phone || 'No phone')} · ${esc(r.userEmail || '—')}</div>
               <div class="small muted">${esc(admDateTime(r.createdAt))}</div>
             </div>
-            <button class="btn ghost sm" data-act="admin-del-req" data-id="${esc(r.id)}" type="button">Delete</button>
+            <div style="display:flex;gap:6px;flex-wrap:wrap">
+              <button class="btn ghost sm" data-act="admin-add-poster" data-id="${esc(r.id)}" type="button">${r.posterUrl ? 'Edit Poster' : 'Add Poster'}</button>
+              <button class="btn ghost sm" data-act="admin-add-url" data-id="${esc(r.id)}" type="button">${r.deliveryUrl ? 'Edit URL' : 'Add URL'}</button>
+              ${(r.status !== 'completed' && r.status !== 'delivered') ? `<button class="btn sm" data-act="admin-mark-done" data-id="${esc(r.id)}" type="button">Done</button>` : ''}
+              <button class="btn ghost sm" data-act="admin-del-req" data-id="${esc(r.id)}" type="button">Delete</button>
+            </div>
           </div>
           <div class="adm-meta-grid">
             <div><b>Business:</b> ${r.mode === 'service' ? 'Service Shop' : 'Selling Store'}</div>
@@ -1499,12 +1522,14 @@
         : renderAdminCards(filtered, list.length ? 'No matching requests found.' : emptyMsg)}`;
   }
 
-  async function notifySiteReady(r, deliveryUrl, adminNote) {
+  async function notifySiteReady(r, deliveryUrl, adminNote, posterUrl = '') {
     if (!r) return;
     const itemLabel = r.need === 'poster' ? 'poster' : r.need === 'website' ? 'website' : 'website & poster';
     const title = r.need === 'poster' ? 'Your poster is ready!' : r.need === 'website' ? 'Your website is ready!' : 'Your website & poster are ready!';
+    const finalPoster = posterUrl || r.posterUrl || '';
     const parts = [`Your custom ${itemLabel} for "${r.shopName || 'your shop'}" is ready.`];
     if (deliveryUrl) parts.push(`Open link: ${deliveryUrl}`);
+    if (finalPoster) parts.push('Your poster is attached below — tap View or Download.');
     if (adminNote) parts.push(`Note: ${adminNote}`);
     const entry = {
       id: uid(),
@@ -1513,6 +1538,7 @@
       title,
       body: parts.join('\n'),
       tone: 'good',
+      posterUrl: finalPoster,
       senderEmail: user.email || ADMIN_EMAIL,
       createdAt: new Date().toISOString()
     };
@@ -1520,6 +1546,57 @@
       await Remote.sendNotification(entry);
     }
     NOTIFICATIONS.unshift(entry);
+  }
+
+  function openAdminPosterModal(id) {
+    const r = MY_REQUESTS.find(x => x.id === id);
+    if (!r) return;
+    let bg = $('#editModal');
+    if (!bg) {
+      bg = document.createElement('div');
+      bg.id = 'editModal';
+      bg.className = 'modal-bg';
+      bg.setAttribute('role', 'dialog');
+      bg.setAttribute('aria-modal', 'true');
+      document.body.appendChild(bg);
+      bg.addEventListener('click', e => { if (e.target === bg) closeEditModal(); });
+    }
+    bg.innerHTML = `<div class="modal">
+      <button class="close" data-act="close-edit" type="button" aria-label="Close">×</button>
+      <h2 style="font-size:22px;margin-top:0">${r.posterUrl ? 'Edit poster' : 'Add poster'}</h2>
+      <p class="small muted" style="margin:4px 0 14px">${esc(r.shopName)} · ${esc(KSB.needLabel(r.need))}</p>
+      <form data-form="admin-save-poster" data-id="${esc(r.id)}">
+        ${r.posterUrl ? `<div style="margin-bottom:12px"><img class="poster-preview-img" src="${esc(r.posterUrl)}" alt="Current poster" id="adm-poster-preview"></div>` : `<div style="margin-bottom:12px"><img class="poster-preview-img hidden" src="" alt="Poster preview" id="adm-poster-preview"></div>`}
+        <div class="field">
+          <label for="adm-poster-file">Upload poster image (PNG / JPG / WebP, max 10 MB)</label>
+          <input id="adm-poster-file" name="posterFile" type="file" accept="image/png,image/jpeg,image/webp,image/gif">
+        </div>
+        <div class="field">
+          <label for="adm-poster-url">Or paste poster image URL <span class="muted" style="font-weight:500">(optional)</span></label>
+          <input id="adm-poster-url" name="posterUrl" type="url" value="${esc(r.posterUrl || '')}" placeholder="https://...">
+        </div>
+        <div class="field">
+          <label for="adm-poster-note">Message / note to shopkeeper <span class="muted" style="font-weight:500">(optional)</span></label>
+          <input id="adm-poster-note" name="adminNote" value="${esc(r.adminNote || '')}" placeholder="Your poster is ready! Download it below.">
+        </div>
+        <div class="grid2" style="margin-top:16px">
+          <button class="btn ghost full" type="submit" name="mode" value="save">Save Poster</button>
+          <button class="btn full" type="submit" name="mode" value="send">Send Poster &amp; Done</button>
+        </div>
+      </form>
+    </div>`;
+    bg.classList.add('open');
+    const fileInp = $('#adm-poster-file');
+    const prevImg = $('#adm-poster-preview');
+    if (fileInp && prevImg) {
+      fileInp.addEventListener('change', () => {
+        const f = fileInp.files && fileInp.files[0];
+        if (!f) return;
+        const url = URL.createObjectURL(f);
+        prevImg.src = url;
+        prevImg.classList.remove('hidden');
+      });
+    }
   }
 
   function openAdminUrlModal(id) {
@@ -1787,6 +1864,10 @@
               <label for="notif-body">Message *</label>
               <textarea id="notif-body" name="body" required rows="5" maxlength="1500" placeholder="Write the message shopkeepers will see in their Notifications…"></textarea>
             </div>
+            <div class="field">
+              <label for="notif-poster">Attach poster image <span class="muted" style="font-weight:500">(optional, PNG/JPG/WebP)</span></label>
+              <input id="notif-poster" name="posterFile" type="file" accept="image/png,image/jpeg,image/webp,image/gif">
+            </div>
             <button class="btn full" type="submit" ${notifSending ? 'disabled' : ''}>${notifSending ? 'Sending…' : 'Send notification'}</button>
             <p class="small muted" style="margin:8px 0 0;text-align:center">One-way only: shopkeepers cannot reply or send messages back.</p>
           </form>
@@ -1809,6 +1890,7 @@
               <td style="max-width:340px">
                 <div><b>${esc(n.title)}</b></div>
                 <div class="small muted" style="white-space:pre-line">${esc(n.body)}</div>
+                ${n.posterUrl ? `<div style="margin-top:6px"><a href="${esc(n.posterUrl)}" target="_blank" rel="noopener" title="Open attached poster"><img class="adm-poster-thumb" src="${esc(n.posterUrl)}" alt="Poster" loading="lazy"></a></div>` : ''}
               </td>
               <td><span class="badge ${toneBadge(n.tone)}">${esc(toneLabel(n.tone))}</span></td>
               <td class="small muted">${esc(admDateTime(n.createdAt))}</td>
@@ -2383,6 +2465,32 @@
       if (!isAdmin) return;
       adminViewMode = el.dataset.val === 'cards' ? 'cards' : 'table';
       route({ keepScroll: true });
+    }
+    else if (act === 'admin-add-poster') {
+      if (!isAdmin) return;
+      openAdminPosterModal(el.dataset.id);
+    }
+    else if (act === 'admin-add-url') {
+      if (!isAdmin) return;
+      openAdminUrlModal(el.dataset.id);
+    }
+    else if (act === 'admin-mark-done') {
+      if (!isAdmin) return;
+      const id = el.dataset.id;
+      const rec = MY_REQUESTS.find(r => r.id === id);
+      if (!rec) return;
+      try {
+        if (cloud && typeof Remote.updateCustomRequest === 'function') {
+          await Remote.updateCustomRequest(id, { status: 'completed', adminNote: rec.adminNote || '', deliveryUrl: rec.deliveryUrl || '', posterUrl: rec.posterUrl || '' });
+        }
+        rec.status = 'completed';
+        persistMyRequests();
+        await notifySiteReady(rec, rec.deliveryUrl || '', rec.adminNote || '', rec.posterUrl || '');
+        toast('Marked Done & notification sent to shopkeeper ✓');
+        route({ keepScroll: true });
+      } catch (err) {
+        toast('Could not mark done: ' + (err.message || 'check connection'));
+      }
     }
     else if (act === 'admin-manage-req') {
       if (!isAdmin) return;
@@ -3009,6 +3117,47 @@
       toast('Request submitted ✓');
       route({ keepScroll: true });
     }
+    else if (kind === 'admin-save-poster') {
+      if (!isAdmin) return;
+      const id = form.dataset.id;
+      const rec = MY_REQUESTS.find(r => r.id === id);
+      if (!rec) return;
+      const fileInp = form.querySelector('input[name="posterFile"]');
+      const file = fileInp && fileInp.files && fileInp.files[0];
+      let posterUrl = String(f.posterUrl || '').trim();
+      const adminNote = String(f.adminNote || '').trim();
+      const sendAndDone = !!(e.submitter && e.submitter.value === 'send');
+      const nextStatus = sendAndDone ? 'completed' : (rec.status || 'pending');
+      if (!file && !posterUrl) return toast('Please choose a poster image or paste a poster URL.');
+      const btns = $$('button[type="submit"]', form);
+      btns.forEach(b => { b.disabled = true; });
+      try {
+        if (file) {
+          if (file.size > 10 * 1024 * 1024) throw new Error('Poster image must be under 10 MB.');
+          if (!cloud || typeof Remote.uploadPoster !== 'function') throw new Error('Cloud storage is not available right now.');
+          toast('Uploading poster…');
+          posterUrl = await Remote.uploadPoster(file, rec.id);
+        }
+        if (cloud && typeof Remote.updateCustomRequest === 'function') {
+          await Remote.updateCustomRequest(id, { status: nextStatus, adminNote, deliveryUrl: rec.deliveryUrl || '', posterUrl });
+        }
+        rec.status = nextStatus;
+        rec.posterUrl = posterUrl;
+        rec.adminNote = adminNote;
+        persistMyRequests();
+        if (sendAndDone) {
+          await notifySiteReady(rec, rec.deliveryUrl || '', adminNote, posterUrl);
+          toast('Poster sent & marked Done ✓');
+        } else {
+          toast('Poster saved ✓');
+        }
+        closeEditModal();
+        route({ keepScroll: true });
+      } catch (err) {
+        btns.forEach(b => { b.disabled = false; });
+        toast('Could not save poster: ' + (err.message || 'check connection'));
+      }
+    }
     else if (kind === 'admin-save-url') {
       if (!isAdmin) return;
       const id = form.dataset.id;
@@ -3070,7 +3219,10 @@
       const title = String(f.title || '').trim();
       const body = String(f.body || '').trim();
       const tone = (f.tone === 'good' || f.tone === 'warn') ? f.tone : 'info';
+      const fileInp = form.querySelector('input[name="posterFile"]');
+      const posterFile = fileInp && fileInp.files && fileInp.files[0];
       if (!title || !body) return toast('Enter both a title and a message.');
+      if (posterFile && posterFile.size > 10 * 1024 * 1024) return toast('Poster image must be under 10 MB.');
       const targetShop = recipientId ? getMergedAdminShops().find(s => s.userId === recipientId) : null;
       const entry = {
         id: uid(),
@@ -3079,12 +3231,18 @@
         title,
         body,
         tone,
+        posterUrl: '',
         senderEmail: user.email || ADMIN_EMAIL,
         createdAt: new Date().toISOString()
       };
       notifSending = true;
       route({ keepScroll: true });
       try {
+        if (posterFile) {
+          if (!cloud || typeof Remote.uploadPoster !== 'function') throw new Error('Cloud storage is not available right now.');
+          toast('Uploading poster…');
+          entry.posterUrl = await Remote.uploadPoster(posterFile, 'msg');
+        }
         if (cloud && typeof Remote.sendNotification === 'function') {
           await Remote.sendNotification(entry);
         }
