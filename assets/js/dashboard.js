@@ -80,7 +80,7 @@
   const view = $('#view');
   const T = today();
 
-  const TITLES = { overview: 'Overview', profit: 'Profit', loss: 'Loss', investment: 'Investment', lend: 'Lend', bill: 'Bill', scanner: 'Scan Bill', builder: 'Shop Builder', reports: 'Reports', notifications: 'Notifications', admin: 'Admin Panel', 'admin-pending': 'Pending Orders', 'admin-completed': 'Completed Orders', 'admin-shops': 'Shopkeepers', 'admin-map': 'Shops Map', 'admin-messages': 'Messages', settings: 'Settings' };
+  const TITLES = { overview: 'Overview', profit: 'Profit', loss: 'Loss', investment: 'Investment', lend: 'Lend', bill: 'Bill', scanner: 'Scan Bill', builder: 'Shop Builder', reports: 'Reports', ai: 'AI Advisor', notifications: 'Notifications', admin: 'Admin Panel', 'admin-pending': 'Pending Orders', 'admin-completed': 'Completed Orders', 'admin-shops': 'Shopkeepers', 'admin-map': 'Shops Map', 'admin-messages': 'Messages', settings: 'Settings' };
   const COLORS = { profit: '#059669', loss: '#dc2626', investment: '#2563eb', lend: '#d97706' };
   const LABELS = { profit: 'Profit', loss: 'Loss', investment: 'Investment', lend: 'Lend' };
 
@@ -971,7 +971,10 @@
             return `<form data-form="profile">
               <div class="field"><label for="pf-shop">Shop name</label><input id="pf-shop" name="shop" required value="${esc(user.shop)}" data-mic="text"></div>
               <div class="field"><label for="pf-name">Owner name</label><input id="pf-name" name="name" required value="${esc(user.name)}" data-mic="text"></div>
-              <div class="field"><label for="pf-phone">Phone number <span class="muted" style="font-weight:600">(optional)</span></label><input id="pf-phone" name="phone" type="tel" value="${esc(loc.phone || '')}" placeholder="9876543210"></div>
+              <div class="grid2">
+                <div class="field"><label for="pf-phone">Phone number <span class="muted" style="font-weight:600">(WhatsApp / Pay)</span></label><input id="pf-phone" name="phone" type="tel" value="${esc(loc.phone || '')}" placeholder="9876543210"></div>
+                <div class="field"><label for="pf-upi">UPI ID <span class="muted" style="font-weight:600">(for QR code)</span></label><input id="pf-upi" name="upiId" value="${esc(PREFS.upiId || '')}" placeholder="myshop@upi"></div>
+              </div>
               <div class="field"><label for="pf-addr">Shop address <span class="muted" style="font-weight:600">(for map location)</span></label><input id="pf-addr" name="address" value="${esc(loc.address || '')}" placeholder="Shop no., street, landmark" data-mic="text"></div>
               <div class="grid2">
                 <div class="field"><label for="pf-area">Area / Locality</label><input id="pf-area" name="area" value="${esc(loc.area || '')}" placeholder="e.g. Boring Road"></div>
@@ -2393,11 +2396,332 @@
       : `Loss on this sale: −${money(Math.abs(profit))} (${pct}% margin)`;
   }
 
+  /* ---------- AI SHOP ADVISOR (6-month growth study + Q&A + overdue WhatsApp QR reminders) ---------- */
+  let aiChat = [];       // [{ role: 'user'|'ai', text, source }]
+  let aiLoading = false;
+
+  const qrImgUrl = data => data
+    ? 'https://api.qrserver.com/v1/create-qr-code/?size=360x360&data=' + encodeURIComponent(data)
+    : '';
+
+  function getOverdueLenders() {
+    return (D.loans || [])
+      .filter(l => l && l.kind === 'lend' && loanOut(l) > 0 && l.due && l.due < T)
+      .map(l => {
+        const out = Math.max(0, loanOut(l));
+        const days = Math.max(1, Math.round((new Date(T) - new Date(l.due)) / 86400000));
+        return Object.assign({}, l, { out, days });
+      })
+      .sort((a, b) => b.days - a.days || b.out - a.out);
+  }
+
+  function buildOverdueWaText(l) {
+    const loc = myShopLocation() || {};
+    const phone = String(loc.phone || '').trim();
+    const upi = String(PREFS.upiId || '').trim();
+    const upiHref = upiPayUrl(upi, user.shop, l.out, `Credit due ${l.party}`);
+    const qrLink = upiHref ? qrImgUrl(upiHref) : '';
+    const lang = currentLang();
+    if (lang === 'hi') {
+      const lines = [
+        `नमस्ते ${l.party} जी,`,
+        `${user.shop} से विनम्र याद दिलाना चाहते हैं कि आपका ₹${Math.round(l.out)} का उधार बकाया है (देय तिथि: ${l.due}, ${l.days} दिन बाकी)।`,
+        `कृपया जल्द भुगतान कर दें।`
+      ];
+      if (phone) lines.push(`फ़ोन / Pay: ${phone}`);
+      if (upi) lines.push(`UPI ID: ${upi}`);
+      if (qrLink) lines.push(`QR Code से भुगतान करें: ${qrLink}`);
+      lines.push('धन्यवाद!');
+      return lines.join('\n');
+    }
+    const lines = [
+      `Hello ${l.party},`,
+      `Gentle reminder from ${user.shop}: your payment of ₹${Math.round(l.out)} is overdue (due date: ${l.due}, ${l.days} day${l.days === 1 ? '' : 's'} past due).`,
+      `Please clear the pending amount at your earliest convenience.`
+    ];
+    if (phone) lines.push(`Phone / Pay: ${phone}`);
+    if (upi) lines.push(`UPI ID: ${upi}`);
+    if (qrLink) lines.push(`Scan QR Code to pay: ${qrLink}`);
+    lines.push('Thank you!');
+    return lines.join('\n');
+  }
+
+  function buildAiSummary() {
+    const keys = lastSix();
+    const S = keys.map(stats);
+    const months = keys.map((k, i) => ({
+      month: k, label: shortMonth(k),
+      revenue: Math.round(S[i].revenue),
+      profit: Math.round(S[i].profit),
+      expenses: Math.round(S[i].loss),
+      net: Math.round(S[i].net),
+      invest: Math.round(S[i].invest),
+      lent: Math.round(S[i].lend),
+      collected: Math.round(S[i].collected)
+    }));
+    const first3 = S.slice(0, 3).reduce((a, x) => a + x.net, 0);
+    const last3 = S.slice(3, 6).reduce((a, x) => a + x.net, 0);
+    const totalProfit6 = S.reduce((a, x) => a + x.profit, 0);
+    const totalLoss6 = S.reduce((a, x) => a + x.loss, 0);
+    const totalNet6 = S.reduce((a, x) => a + x.net, 0);
+    const totalRev6 = S.reduce((a, x) => a + x.revenue, 0);
+    const growthPct = first3 ? Math.round(((last3 - first3) / Math.abs(first3)) * 100) : (last3 > 0 ? 100 : 0);
+    const cur = S[5], prev = S[4];
+    const momNetPct = prev.net ? Math.round(((cur.net - prev.net) / Math.abs(prev.net)) * 100) : (cur.net > 0 ? 100 : 0);
+    const best = months.reduce((a, b) => b.net > a.net ? b : a, months[0]);
+    const worst = months.reduce((a, b) => b.net < a.net ? b : a, months[0]);
+    const expAll = D.expenses.filter(x => keys.some(k => inM(x, k)));
+    const topExp = groupBy(expAll, 'category').slice(0, 3);
+    const topProds = topItems(D.sales.filter(x => keys.some(k => inM(x, k))), 3);
+    const overdue = getOverdueLenders();
+    const overdueTotal = overdue.reduce((a, x) => a + x.out, 0);
+    return {
+      shopName: user.shop,
+      months,
+      totalRev6: Math.round(totalRev6),
+      totalProfit6: Math.round(totalProfit6),
+      totalLoss6: Math.round(totalLoss6),
+      totalNet6: Math.round(totalNet6),
+      growthPct,
+      momNetPct,
+      best,
+      worst,
+      topExp,
+      topProds,
+      overdueCount: overdue.length,
+      overdueTotal: Math.round(overdueTotal),
+      overdueList: overdue.slice(0, 8).map(o => ({ party: o.party, amount: Math.round(o.out), days: o.days, due: o.due })),
+      marginPct: totalRev6 ? Math.round((totalProfit6 / totalRev6) * 100) : 0
+    };
+  }
+
+  function buildAiSuggestions(sumData) {
+    const out = [];
+    if (sumData.growthPct > 0) {
+      out.push({ tone: 'good', icon: '📈', title: `6-month growth: +${sumData.growthPct}%`, text: `Your recent 3 months outperformed the earlier 3 months. Keep pushing top items${sumData.topProds[0] ? ` like ${sumData.topProds[0].title}` : ''} and maintain expense discipline.` });
+    } else if (sumData.growthPct < 0) {
+      out.push({ tone: 'bad', icon: '📉', title: `6-month trend down: ${sumData.growthPct}%`, text: `Net profit slowed compared with 3 months ago. Compare ${sumData.worst.label} (${money(sumData.worst.net)}) with your best month ${sumData.best.label} (${money(sumData.best.net)}) to spot what changed.` });
+    } else {
+      out.push({ tone: 'warn', icon: '📊', title: 'Track more monthly entries', text: 'Log daily sales, cost price, and expenses consistently so Kaamsetu AI can detect accurate profit/loss shifts across 6 months.' });
+    }
+    if (sumData.topExp.length && sumData.totalLoss6 > 0) {
+      const top = sumData.topExp[0];
+      const pct = Math.round((top.total / sumData.totalLoss6) * 100);
+      out.push({ tone: pct >= 45 ? 'warn' : 'info', icon: '💸', title: `Biggest expense: ${top.name} (${pct}%)`, text: `${money(top.total)} spent over 6 months. Trimming just 10% here saves ${money(Math.round(top.total * 0.1))}.` });
+    }
+    if (sumData.overdueCount > 0) {
+      out.push({ tone: 'bad', icon: '⏳', title: `${sumData.overdueCount} overdue lender${sumData.overdueCount === 1 ? '' : 's'} (${money(sumData.overdueTotal)})`, text: 'Send polite WhatsApp reminders with your phone number & UPI QR code below to recover stuck cash faster.' });
+    } else {
+      out.push({ tone: 'good', icon: '✅', title: 'No overdue credit right now', text: 'Great cash flow control! Keep setting clear due dates whenever you give credit.' });
+    }
+    if (sumData.totalRev6 > 0 && sumData.marginPct < 15) {
+      out.push({ tone: 'warn', icon: '🧮', title: `Low margin: ${sumData.marginPct}%`, text: 'Review supplier purchase rates and add high-margin items/bundles to raise gross profit.' });
+    }
+    return out;
+  }
+
+  function localAiReply(question, s, lang) {
+    const q = String(question || '').toLowerCase();
+    const isHi = lang === 'hi' || /[\u0900-\u097F]/.test(question);
+    const hasData = s.totalRev6 > 0 || s.totalLoss6 > 0;
+    if (!hasData) {
+      return isHi
+        ? 'अभी पिछले 6 महीनों का डेटा कम है। कृपया Profit, Loss और Lend में अपनी रोज़ की एंट्री डालें ताकि मैं सही सलाह दे सकूँ।'
+        : 'You have very little 6-month data yet. Log your daily Sales (Profit), Expenses (Loss), and Credit (Lend) entries so I can analyze your shop accurately.';
+    }
+    if (/overdue|lend|udhar|credit|whatsapp|pay|उधार|बकाया|पैसा/.test(q)) {
+      if (!s.overdueCount) {
+        return isHi ? 'बढ़िया! अभी आपका कोई भी उधार overdue नहीं है।' : 'Good news — you currently have no overdue credit accounts.';
+      }
+      const names = s.overdueList.slice(0, 4).map(o => `• ${o.party}: ${money(o.amount)} (${o.days}d overdue)`).join('\n');
+      return isHi
+        ? `आपके ${s.overdueCount} लोगों पर कुल ${money(s.overdueTotal)} overdue है:\n${names}\n\nसलाह:\n1. नीचे दिए "Send on WhatsApp" बटन से फ़ोन नंबर व QR कोड के साथ विनम्र रिमाइंडर भेजें।\n2. 30+ दिन वाले बकायेदारों से किस्तों (part-payment) में पैसा माँगें।\n3. पुराना बकाया क्लियर होने तक नया बड़ा उधार न दें।`
+        : `You have ${s.overdueCount} overdue account(s) totaling ${money(s.overdueTotal)}:\n${names}\n\nAction steps:\n1. Use the "Send on WhatsApp" buttons below — they include your phone number & UPI QR link.\n2. Offer part-payment options to customers overdue by 30+ days.\n3. Pause new large credit until old balances are cleared.`;
+    }
+    if (/expense|loss|cost|spend|cut|खर्च|नुकसान|कमी/.test(q)) {
+      const list = s.topExp.map(g => `• ${g.name}: ${money(g.total)}`).join('\n') || '• No categorized expenses yet';
+      return isHi
+        ? `पिछले 6 महीनों में कुल खर्च ${money(s.totalLoss6)} रहा:\n${list}\n\nसलाह:\n1. सबसे बड़े खर्च (${s.topExp[0] ? s.topExp[0].name : 'Other'}) पर 10% बचत का लक्ष्य रखें — इससे ${money(Math.round((s.topExp[0] ? s.topExp[0].total : s.totalLoss6) * 0.1))} बचेगा।\n2. गैर-जरूरी खर्च हर हफ्ते चेक करें।\n3. सप्लायर से बल्क डिस्काउंट पर बात करें।`
+        : `Over the last 6 months, your total expenses (Loss) were ${money(s.totalLoss6)}:\n${list}\n\nAction steps:\n1. Target a 10% cut in ${s.topExp[0] ? s.topExp[0].name : 'your largest expense'} to save ~${money(Math.round((s.topExp[0] ? s.topExp[0].total : s.totalLoss6) * 0.1))}.\n2. Audit small recurring bills (utilities, transport, packaging) every Sunday.\n3. Negotiate bulk pricing with suppliers for top-moving items.`;
+    }
+    const topP = s.topProds[0] ? `${s.topProds[0].title} (${money(s.topProds[0].revenue)})` : '—';
+    return isHi
+      ? `पिछले 6 महीनों की रिपोर्ट (${s.shopName}):\n• कुल बिक्री: ${money(s.totalRev6)} | सकल लाभ: ${money(s.totalProfit6)} (${s.marginPct}% मार्जिन)\n• कुल खर्च: ${money(s.totalLoss6)} | शुद्ध लाभ: ${money(s.totalNet6)}\n• ग्रोथ ट्रेंड: ${s.growthPct >= 0 ? '+' : ''}${s.growthPct}% (पिछले महीने से ${s.momNetPct >= 0 ? '+' : ''}${s.momNetPct}%)\n• सबसे अच्छा महीना: ${s.best.label} (${money(s.best.net)}) | सबसे कमजोर: ${s.worst.label} (${money(s.worst.net)})\n• टॉप आइटम: ${topP}\n\nक्या करें:\n1. ${s.growthPct < 0 ? `${s.worst.label} में कम हुई बिक्री/बढ़े खर्च की जाँच करें।` : 'ग्रोथ जारी रखने के लिए टॉप आइटम का स्टॉक हमेशा पूरा रखें।'}\n2. ओवरड्यू उधार (${money(s.overdueTotal)}) वसूलने के लिए नीचे से WhatsApp रिमाइंडर भेजें।\n3. Settings में अपना UPI ID और फ़ोन नंबर सेव रखें ताकि QR पेमेंट आसान हो।`
+      : `6-Month Shop Report (${s.shopName}):\n• Revenue: ${money(s.totalRev6)} | Gross Profit: ${money(s.totalProfit6)} (${s.marginPct}% margin)\n• Expenses: ${money(s.totalLoss6)} | Net: ${money(s.totalNet6)}\n• Growth trend: ${s.growthPct >= 0 ? '+' : ''}${s.growthPct}% (MoM: ${s.momNetPct >= 0 ? '+' : ''}${s.momNetPct}%)\n• Best month: ${s.best.label} (${money(s.best.net)}) | Lowest: ${s.worst.label} (${money(s.worst.net)})\n• Top item: ${topP}\n\nWhat to do next:\n1. ${s.growthPct < 0 ? `Review why ${s.worst.label} dipped compared to ${s.best.label} and trim your biggest expense.` : 'Keep top-selling items well stocked and offer small combo deals to grow average bill value.'}\n2. Recover ${money(s.overdueTotal)} in overdue credit using the WhatsApp QR reminder buttons below.\n3. Keep your Phone & UPI ID updated in Settings so customers pay faster.`;
+  }
+
+  function openQrModal() {
+    const upi = String(PREFS.upiId || '').trim();
+    const loc = myShopLocation() || {};
+    const upiHref = upiPayUrl(upi, user.shop, '', 'Payment to ' + user.shop);
+    if (!upiHref) return toast('Add a valid UPI ID in Settings → Shop profile first.');
+    const qrSrc = qrImgUrl(upiHref);
+    let bg = $('#editModal');
+    if (!bg) {
+      bg = document.createElement('div');
+      bg.id = 'editModal';
+      bg.className = 'modal-bg';
+      bg.setAttribute('role', 'dialog');
+      bg.setAttribute('aria-modal', 'true');
+      document.body.appendChild(bg);
+      bg.addEventListener('click', e => { if (e.target === bg) closeEditModal(); });
+    }
+    bg.innerHTML = `<div class="modal" style="text-align:center">
+      <button class="close" data-act="close-edit" type="button" aria-label="Close">×</button>
+      <h2 style="font-size:22px;margin-top:0">${esc(user.shop)} · Payment QR</h2>
+      <p class="small muted" style="margin:4px 0 14px">Share or download this QR so overdue customers can pay directly.</p>
+      <img src="${esc(qrSrc)}" alt="UPI Payment QR" style="width:240px;height:240px;border-radius:14px;border:1px solid var(--line);padding:8px;background:#fff">
+      <div style="margin-top:12px"><b>${esc(upi)}</b>${loc.phone ? `<div class="small muted">Phone: ${esc(loc.phone)}</div>` : ''}</div>
+      <div class="grid2" style="margin-top:16px">
+        <a class="btn ghost full" href="${esc(qrSrc)}" target="_blank" rel="noopener">Open QR</a>
+        <a class="btn full" href="${esc(qrSrc)}" download="kaamsetu-upi-qr.png" target="_blank" rel="noopener">Download QR</a>
+      </div>
+    </div>`;
+    bg.classList.add('open');
+  }
+
+  function renderAiAdvisor() {
+    if (isAdmin) return renderAdmin();
+    const s = buildAiSummary();
+    const suggestions = buildAiSuggestions(s);
+    const overdue = getOverdueLenders();
+    const loc = myShopLocation() || {};
+    const upi = String(PREFS.upiId || '').trim();
+    const upiHref = upiPayUrl(upi, user.shop, '', 'Payment');
+    const qrSrc = upiHref ? qrImgUrl(upiHref) : '';
+    const chips = [
+      'Analyze my 6-month growth',
+      'Why did my profit change?',
+      'How to reduce my expenses?',
+      'What to say to overdue lenders?'
+    ];
+
+    return `
+      ${pageHead('AI Advisor', '6-month profit & loss study, smart shop advice, and overdue WhatsApp QR reminders', `
+        <div class="head-actions">
+          ${aiChat.length ? `<button class="btn ghost sm" data-act="ai-clear" type="button">Clear chat</button>` : ''}
+        </div>`)}
+      <div class="kpis kpis-4">
+        ${kpi('6-Month Profit', money(s.totalProfit6), `${s.marginPct}% avg margin`, s.totalProfit6 < 0 ? 'bad' : 'good', 'k-green')}
+        ${kpi('6-Month Loss', money(s.totalLoss6), 'Total expenses', 'bad', 'k-red')}
+        ${kpi('6-Month Growth', `${s.growthPct >= 0 ? '+' : ''}${s.growthPct}%`, `Net ${money(s.totalNet6)} · Best ${s.best.label}`, s.growthPct >= 0 ? 'good' : 'bad', 'k-blue')}
+        ${kpi('Overdue Credit', money(s.overdueTotal), `${s.overdueCount} lender${s.overdueCount === 1 ? '' : 's'} past due`, s.overdueCount ? 'bad' : 'good', 'k-amber')}
+      </div>
+
+      <div class="two">
+        <div class="card">
+          <div class="card-head"><h3>6-Month Profit vs Loss</h3><span class="small muted">MoM: ${s.momNetPct >= 0 ? '+' : ''}${s.momNetPct}%</span></div>
+          ${miniBars(s.months.map(m => m.net), s.months.map(m => m.label), '#059669', 5)}
+          <div class="ai-sugg-list" style="margin-top:14px">
+            ${suggestions.map(it => `<div class="insight ${it.tone}"><span>${it.icon}</span><div><b>${esc(it.title)}</b><div class="small" style="margin-top:2px;opacity:.9">${esc(it.text)}</div></div></div>`).join('')}
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head"><h3>Ask Kaamsetu AI</h3><span class="badge b-info">6-mo data</span></div>
+          <div class="ai-chips">
+            ${chips.map(c => `<button class="ai-chip" data-act="ai-chip" data-q="${esc(c)}" type="button">${esc(c)}</button>`).join('')}
+          </div>
+          <div class="ai-chat-box" id="ai-chat-box">
+            ${aiChat.length ? aiChat.map(m => `<div class="ai-msg ${m.role}">${esc(m.text)}${m.source ? `<div class="ai-msg-meta">${esc(m.source)}</div>` : ''}</div>`).join('')
+              : `<div class="empty" style="padding:18px">Ask anything about your shop — profit drop, cutting expenses, growing sales, or handling overdue credit.</div>`}
+            ${aiLoading ? `<div class="ai-msg ai">Thinking with your 6-month data…</div>` : ''}
+          </div>
+          <form class="ai-input-row" data-form="ai-ask">
+            <input name="question" required maxlength="1000" placeholder="Ask what to do in your condition… (Hindi or English)" ${aiLoading ? 'disabled' : ''}>
+            <button class="btn" type="submit" ${aiLoading ? 'disabled' : ''}>${aiLoading ? 'Asking…' : 'Ask AI'}</button>
+          </form>
+        </div>
+      </div>
+
+      <div class="card" style="margin-top:18px">
+        <div class="card-head">
+          <div>
+            <h3>Overdue Lenders · WhatsApp Reminders</h3>
+            <p class="small muted" style="margin:2px 0 0">Send polite payment reminders on WhatsApp along with your phone number &amp; UPI QR code</p>
+          </div>
+          <button class="btn ghost sm" data-act="go-profile" type="button">Edit Phone / UPI</button>
+        </div>
+        <div class="ai-qr-box">
+          ${qrSrc ? `<img class="ai-qr-img" src="${esc(qrSrc)}" alt="Your UPI QR code" loading="lazy">` : ''}
+          <div style="flex:1;min-width:200px">
+            <div><b>Payment Phone:</b> ${loc.phone ? esc(loc.phone) : '<span class="muted">Not set yet</span>'}</div>
+            <div><b>UPI ID:</b> ${upi ? esc(upi) : '<span class="muted">Not set yet (add in Settings for QR code)</span>'}</div>
+            <div class="small muted" style="margin-top:4px">${qrSrc ? 'Your scannable QR link & phone number are automatically added to every WhatsApp reminder.' : 'Add your Phone & UPI ID in Settings → Shop profile so customers can scan and pay.'}</div>
+          </div>
+          ${qrSrc ? `<button class="btn ghost sm" data-act="ai-show-qr" type="button">View / Download QR</button>` : `<button class="btn sm" data-act="go-profile" type="button">Add Phone / UPI</button>`}
+        </div>
+        ${overdue.length ? `<div class="ai-overdue-list">
+          ${overdue.map(l => {
+            const msg = buildOverdueWaText(l);
+            const waHref = `https://wa.me/?text=${encodeURIComponent(msg)}`;
+            return `<div class="ai-overdue-item">
+              <div>
+                <b>${esc(l.party)}</b> <span class="badge b-bad">${l.days}d overdue</span>
+                <div class="small muted">Due ${esc(l.due)} · Pending: <b class="bad">${money(l.out)}</b></div>
+              </div>
+              <div class="poster-actions">
+                <button class="btn ghost sm" data-act="ai-copy-wa" data-id="${esc(l.id)}" type="button">Copy Message</button>
+                <a class="btn wa sm" href="${waHref}" target="_blank" rel="noopener">Send on WhatsApp</a>
+              </div>
+            </div>`;
+          }).join('')}
+        </div>` : `<div class="empty">No overdue lenders right now! Add due dates in <a href="#lend" style="text-decoration:underline">Lend</a> to track and remind overdue customers here.</div>`}
+      </div>`;
+  }
+
+  async function askAiQuestion(question) {
+    const q = String(question || '').trim();
+    if (!q || aiLoading) return;
+    const summary = buildAiSummary();
+    const lang = currentLang();
+    aiChat.push({ role: 'user', text: q });
+    aiLoading = true;
+    route({ keepScroll: true });
+    const scrollChat = () => {
+      const box = $('#ai-chat-box');
+      if (box) box.scrollTop = box.scrollHeight;
+    };
+    scrollChat();
+    try {
+      const res = await fetch('/api/ai-advisor', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          question: q,
+          summary,
+          history: aiChat.slice(-6),
+          lang
+        })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data && data.reply) {
+        aiChat.push({ role: 'ai', text: String(data.reply).trim(), source: 'Gemini AI' });
+      } else {
+        aiChat.push({
+          role: 'ai',
+          text: localAiReply(q, summary, lang),
+          source: 'Built-in 6-month advisor'
+        });
+      }
+    } catch (err) {
+      aiChat.push({
+        role: 'ai',
+        text: localAiReply(q, summary, lang),
+        source: 'Built-in 6-month advisor'
+      });
+    } finally {
+      aiLoading = false;
+      route({ keepScroll: true });
+      scrollChat();
+    }
+  }
+
   const ADMIN_PAGES = new Set(['admin', 'admin-pending', 'admin-completed', 'admin-shops', 'admin-map', 'admin-messages', 'settings']);
   const PAGES = {
     overview: renderOverview, profit: renderProfit, loss: renderLoss, investment: renderInvestment,
     lend: renderLend, bill: renderBillPage, scanner: renderScanner,
-    builder: renderBuilder, admin: renderAdmin, 'admin-pending': renderAdminPending,
+    builder: renderBuilder, ai: renderAiAdvisor, admin: renderAdmin, 'admin-pending': renderAdminPending,
     'admin-completed': renderAdminCompleted, 'admin-shops': renderAdminShops,
     'admin-map': renderAdminMap, 'admin-messages': renderAdminMessages, notifications: renderNotifications,
     reports: renderReports, settings: renderSettings
@@ -3212,6 +3536,29 @@
       if (sb) setDrawer(!sb.classList.contains('open'));
     }
     else if (act === 'close-sidebar') { setDrawer(false); }
+    else if (act === 'ai-chip') {
+      const q = el.dataset.q || '';
+      if (q) askAiQuestion(q);
+    }
+    else if (act === 'ai-clear') {
+      aiChat = [];
+      route({ keepScroll: true });
+    }
+    else if (act === 'ai-show-qr') {
+      openQrModal();
+    }
+    else if (act === 'ai-copy-wa') {
+      const l = getOverdueLenders().find(x => x.id === el.dataset.id);
+      if (!l) return toast('Overdue entry not found.');
+      const msg = buildOverdueWaText(l);
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(msg)
+          .then(() => toast('WhatsApp reminder copied ✓'))
+          .catch(() => toast('Could not copy message.'));
+      } else {
+        toast('Could not copy message.');
+      }
+    }
     else if (act === 'logout') {
       await Auth.signOut();
       location.replace('index.html');
@@ -3502,15 +3849,23 @@
         route({ keepScroll: true });
       }
     }
+    else if (kind === 'ai-ask') {
+      const q = String(f.question || '').trim();
+      if (!q) return toast('Type a question for Kaamsetu AI.');
+      askAiQuestion(q);
+    }
     else if (kind === 'profile') {
       const name = f.name.trim(), shop = f.shop.trim(), gst = (f.gst || '').trim().toUpperCase();
       const phone = (f.phone || '').trim();
+      const upiId = (f.upiId || '').trim();
       const address = (f.address || '').trim();
       const area = (f.area || '').trim();
       const city = (f.city || '').trim();
       const pincode = (f.pincode || '').trim();
       if (!name || !shop) return toast('Name and shop name are required.');
       if (gst && !KS.GSTIN.test(gst)) return toast('GST number looks incorrect (15 characters). Leave it blank if not registered.');
+      PREFS.upiId = upiId;
+      persistPrefs();
       try {
         await Auth.updateProfile({ name, shop, gst });
         user.name = name; user.shop = shop; user.gst = gst;
